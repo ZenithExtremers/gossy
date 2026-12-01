@@ -45,6 +45,13 @@ const ACCS = [
   { p: 'super', n: '暴走ショッピングカート', cost: 200, wit: .18, fx: '🛒', an: 'cart' },
   { p: 'home', n: 'スマート家電の反乱', cost: 450, wit: .03, fx: '🤖', an: 'kaden' },
   { p: 'hobby', n: null, cost: 350, wit: .12, fx: null },
+  // 闇市で買える事故
+  { p: 'cafe', n: '植木鉢の落下', cost: 200, wit: .12, fx: '🪴', an: 'fall', buy: 'acc_plant' },
+  { p: 'gym', n: 'ダンベルの落下', cost: 250, wit: .15, fx: '🏋️', an: 'fall', buy: 'acc_dumbbell' },
+  { p: 'super', n: '自販機の転倒', cost: 300, wit: .2, fx: '🥫', an: 'fall', buy: 'acc_vend' },
+  { p: 'hospital', n: 'お掃除ロボットの暴走', cost: 300, wit: .1, fx: '🤖', an: 'cart', buy: 'acc_roomba' },
+  { p: 'park', n: 'マンホールの蓋外れ', cost: 300, wit: .12, fx: '🕳️', an: 'manhole', buy: 'acc_manhole' },
+  { p: 'park', n: '落雷の誘導', cost: 500, wit: .05, fx: '⚡', an: 'thunder', buy: 'acc_thunder' },
 ];
 const SEI = ['黒川', '金森', '毒島', '大黒', '鬼塚', '闇野', '欲田', '蛇沼', '牙山', '銭田', '腹黒', '強羅', '貪田', '悪原'];
 const MEI = ['権蔵', '銀次', '玲子', '剛', '美津子', '鉄男', '麗華', '三郎', '紅', '金治', '蘭', '丈', '百合', '虎彦'];
@@ -77,15 +84,93 @@ const TOOLS = [
 const FINAL_AT = 10;
 const RANKS = [[0, '見習い'], [3, '下請け'], [8, '職人'], [15, '名人'], [25, '伝説']];
 const rankOf = p => { let r = RANKS[0][1]; for (const [v, n] of RANKS) if (p >= v) r = n; return r; };
-const HIDE = ['自宅', 'ネットカフェ', 'ファミレス', 'カラオケ', 'サウナ', '河川敷'];
-const HIDE_E = ['🏠', '💻', '🍳', '🎤', '♨️', '🌉'];
+const HIDE = ['自宅', 'ネットカフェ', 'ファミレス', 'カラオケ', 'サウナ', '河川敷', '地下駐車場', '廃ビル', '屋形船', 'ビルの屋上'];
+const HIDE_E = ['🏠', '💻', '🍳', '🎤', '♨️', '🌉', '🅿️', '🏚️', '🛶', '🏙️'];
+// 闇市の商品
+const SHOP = {
+  ai: [
+    { id: 'decoy', n: '囮データ（1回分）', p: 8000, inv: 1, d: '追跡AI戦で、その晩のAIの予測を狂わせる。毎回もらえる2回分に上乗せして使える' },
+    { id: 'info', n: '情報屋（1回分）', p: 12000, inv: 1, d: '今夜のAIが、どの読み方で張り込むかを教えてもらう' },
+    { id: 'car', n: '逃走車（1回分）', p: 30000, inv: 1, d: '包囲されても1回だけ無傷で振り切る（包囲されたとき自動で使う）' },
+    { id: 'h6', n: '隠れ家：地下駐車場', p: 20000, d: '隠れ先が増えるほど、AIの張り込みが当たりにくくなる' },
+    { id: 'h7', n: '隠れ家：廃ビル', p: 20000, d: '隠れ先が増えるほど、AIの張り込みが当たりにくくなる' },
+    { id: 'h8', n: '隠れ家：屋形船', p: 25000, d: '隠れ先が増えるほど、AIの張り込みが当たりにくくなる' },
+    { id: 'h9', n: '隠れ家：ビルの屋上', p: 25000, d: '隠れ先が増えるほど、AIの張り込みが当たりにくくなる' },
+  ],
+  look: [
+    { id: 'shirt_suit', slot: 'shirt', v: 'suit', n: '黒いスーツ（赤ネクタイ）', p: 15000 },
+    { id: 'shirt_lab', slot: 'shirt', v: 'lab', n: '白衣', p: 15000 },
+    { id: 'shirt_aloha', slot: 'shirt', v: 'aloha', n: 'アロハシャツ', p: 10000 },
+    { id: 'shirt_hood', slot: 'shirt', v: 'hood', n: '黒いパーカー（フード付き）', p: 8000 },
+    { id: 'gl_black', slot: 'glasses', v: 'black', n: '黒縁メガネ', p: 5000 },
+    { id: 'gl_sun', slot: 'glasses', v: 'sun', n: 'サングラス', p: 8000 },
+    { id: 'gl_mono', slot: 'glasses', v: 'mono', n: '片眼鏡', p: 12000 },
+    { id: 'hat_fedora', slot: 'hat', v: 'fedora', n: '中折れ帽', p: 10000 },
+    { id: 'hat_knit', slot: 'hat', v: 'knit', n: 'ニット帽', p: 6000 },
+    { id: 'hat_crown', slot: 'hat', v: 'crown', n: '王冠', p: 50000 },
+    { id: 'pet_cat', slot: 'pet', v: 'cat', n: '黒猫（分析室で飼う）', p: 20000 },
+  ],
+  acc: [
+    { id: 'acc_plant', n: '植木鉢の落下（カフェ）', p: 8000 },
+    { id: 'acc_dumbbell', n: 'ダンベルの落下（ジム）', p: 12000 },
+    { id: 'acc_vend', n: '自販機の転倒（スーパー）', p: 15000 },
+    { id: 'acc_roomba', n: 'お掃除ロボットの暴走（病院）', p: 18000 },
+    { id: 'acc_manhole', n: 'マンホールの蓋外れ（公園）', p: 20000 },
+    { id: 'acc_thunder', n: '落雷の誘導（公園）', p: 25000 },
+  ],
+  theme: [
+    { id: 'th_amber', v: 'amber', n: '琥珀', p: 10000 },
+    { id: 'th_red', v: 'red', n: '血の赤', p: 10000 },
+    { id: 'th_blue', v: 'blue', n: '深海の青', p: 10000 },
+    { id: 'th_mono', v: 'mono', n: '白黒', p: 10000 },
+  ],
+};
+const THEMES = {
+  green: { n: '緑（標準）', g: '#39ff7a', gd: '#1d7a42', a: '#ffb000', t: '#c9f5d6' },
+  amber: { n: '琥珀', g: '#ffb000', gd: '#7a5200', a: '#ff6a00', t: '#ffe7b8' },
+  red: { n: '血の赤', g: '#ff4a4a', gd: '#7a1d1d', a: '#ffcc66', t: '#ffd6d6' },
+  blue: { n: '深海の青', g: '#4fd8ff', gd: '#1d5a7a', a: '#c18cff', t: '#d6f3ff' },
+  mono: { n: '白黒', g: '#eeeeee', gd: '#555555', a: '#aaaaaa', t: '#dddddd' },
+};
+const ACH = [
+  ['first', '初仕事', '初めて標的を仕留めた', s => s.succ >= 1],
+  ['nodata', '勘の鋭さ', 'データを1つも買わずに仕留めた', null],
+  ['frugal', '節約の鬼', 'データ代¥250以下で仕留めた', null],
+  ['streak5', '連続成功', '5件続けて成功した', s => (s.bestStreak || 0) >= 5],
+  ['legend', '伝説', 'ランク「伝説」になった', s => s.pts >= 25],
+  ['boss1', '大物食い', '大物を仕留めた', s => (s.bossWins || 0) >= 1],
+  ['boss5', '裏社会の悪夢', '大物を5人仕留めた', s => (s.bossWins || 0) >= 5],
+  ['escape', '予測不能', '最終章を逃げ切った', s => s.cleared || (s.titles || []).length > 0],
+  ['ai1', '追跡AIに勝利', '追跡AI戦で逃げ切った', s => (s.aiWins || 0) >= 1],
+  ['ai3', 'AI泣かせ', '追跡AI戦で3連勝した', s => (s.aiBest || 0) >= 3],
+  ['daily3', '指名の常連', '今日の指名依頼を3日続けて成功した', s => (s.dailyStreak || 0) >= 3],
+  ['fashion', 'おしゃれ番長', '着せ替えを3つ持っている', s => SHOP.look.filter(i => (s.owned || {})[i.id]).length >= 3],
+  ['maniac', '事故マニア', '新しい事故を3つ持っている', s => SHOP.acc.filter(i => (s.owned || {})[i.id]).length >= 3],
+  ['album10', '記録係', 'アルバムに10人そろった', s => (s.album || []).length >= 10],
+  ['rich', '億り人の手前', '所持金が¥1,000,000を超えた', s => s.money >= 1000000],
+  ['hard', '二周目の死神', '二周目（ハード）を逃げ切った', s => (s.titles || []).includes('二周目の死神')],
+];
 
 /* ================= セーブ ================= */
 let S, T = null, C = null, A = null;
 const OBS = {};
 function newSave() { return { money: 1500, sus: 0, succ: 0, fail: 0, pts: 0, no: 0, cur: null, final: null, cleared: false, best: 0, story: {} }; }
 function save() { try { localStorage.setItem('gossy-save', JSON.stringify(S)); } catch (e) { } }
-function load() { try { S = JSON.parse(localStorage.getItem('gossy-save')); } catch (e) { S = null; } if (!S) S = newSave(); }
+function load() { try { S = JSON.parse(localStorage.getItem('gossy-save')); } catch (e) { S = null; } if (!S) S = newSave(); applyLook(); }
+const KEEP = ['best', 'titles', 'owned', 'equip', 'inv', 'album', 'ach', 'aiWins', 'aiBest', 'dailyStreak', 'dailyLast', 'daily', 'shopOpen', 'bossWins'];
+const keepOf = o => { const k = {}; for (const x of KEEP) if (o[x] !== undefined) k[x] = o[x]; return k; };
+function applyLook() {
+  const e = S.equip || {}; window.LOOK = e;
+  const th = THEMES[e.theme] || THEMES.green, r = document.documentElement.style;
+  r.setProperty('--g', th.g); r.setProperty('--gd', th.gd); r.setProperty('--a', th.a); r.setProperty('--t', th.t);
+}
+const today = (o = 0) => { const d = new Date(Date.now() + o * 864e5); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
+function checkAch(evt) {
+  S.ach = S.ach || {}; const got = [];
+  for (const [id, n, d, f] of ACH) if (!S.ach[id] && ((f && f(S)) || evt === id)) { S.ach[id] = 1; got.push(n); }
+  if (got.length) { save(); got.forEach((n, k) => setTimeout(() => { toast(`🏆 実績解除：${n}`); SFX.success(); }, 600 + k * 900)); }
+}
 const dCost = (s, g) => Math.round(SRC[s][g].cost * (S.hard ? 1.5 : 1) / 10) * 10;
 const dSus = (s, g) => Math.round(SRC[s][g].sus * (S.hard ? 1.5 : 1));
 const unlocked = id => S.succ >= TOOLS.find(t => t.id === id).need;
@@ -190,7 +275,7 @@ function genTarget(seed, no, boss) {
 }
 const pname = k => k === 'hobby' && T ? T.hobby.n : PL[k].n;
 const pemoji = k => k === 'hobby' && T ? T.hobby.e : PL[k].e;
-function accsAt(p) { return ACCS.filter(a => a.p === p).map(a => a.p === 'hobby' ? { ...a, n: T.hobby.acc, fx: T.hobby.fx, an: T.hobby.an } : a); }
+function accsAt(p) { return ACCS.filter(a => a.p === p && (!a.buy || (S.owned || {})[a.buy])).map(a => a.p === 'hobby' ? { ...a, n: T.hobby.acc, fx: T.hobby.fx, an: T.hobby.an } : a); }
 
 /* ================= データの生成 ================= */
 function genObs(T, src, grade) {
@@ -350,7 +435,7 @@ function gossyArt() {
   <polyline points="266,140 300,110 330,124 360,80 392,96 420,60 470,40" fill="none" stroke="#39ff7a" stroke-width="4"/>
   <circle cx="420" cy="60" r="10" fill="none" stroke="#ffb000" stroke-width="3"/>
   <g fill="#39ff7a" opacity=".7" font-family="monospace" font-size="18"><text x="266" y="48">target.predict()</text></g>
-  <g transform="translate(26 6) scale(.9)">${face()}${hands()}</g></svg>`;
+  <g transform="translate(26 6) scale(.9)">${face()}${hands()}</g>${(S && S.equip && S.equip.pet) ? petCat(372, 176, 1.1) : ''}</svg>`;
 }
 function title() {
   load(); susUpdate();
@@ -359,7 +444,8 @@ function title() {
   show('title');
 }
 function hub() {
-  C = S.cur; T = null; save(); susUpdate();
+  C = S.cur; T = null; if (S.cleared) S.shopOpen = true; applyLook(); save(); susUpdate(); checkAch();
+  const fun = S.shopOpen, dailyDone = S.daily === today();
   const canFinal = S.succ >= FINAL_AT && !S.cleared;
   const nextTool = TOOLS.find(t => S.succ < t.need);
   let story = '';
@@ -382,19 +468,31 @@ function hub() {
   ${S.cleared && !S.hard && !S.cur ? `<button class="btn r" id="hHard">二周目（ハード）を始める</button>` : ''}
   ${canFinal ? `<button class="btn r" id="hFinal">最終章：予測される側</button>` : ''}
   ${S.final ? `<button class="btn r" id="hFinal2">最終章のつづき</button>` : ''}
-  ${S.cleared ? `<div class="small dim">※ エンディング後。依頼はいくらでも続けられる。</div>` : ''}
+  ${fun ? `<div class="panel"><div class="small a">クリア後のお楽しみ</div><div class="hide" style="margin-top:6px">
+    <button class="btn" id="hDaily" ${S.cur || dailyDone ? 'disabled' : ''}>📅 今日の指名依頼${dailyDone ? '<br><span class="small">（済）</span>' : ''}</button>
+    <button class="btn r" id="hAI" ${S.cur || S.final ? 'disabled' : ''}>🛰 追跡AI戦</button>
+    <button class="btn a" id="hShop">🕶 闇市・着替え</button>
+    <button class="btn" id="hAlbum">📰 標的アルバム</button>
+    <button class="btn" id="hAch">🏆 実績</button>
+    <button class="btn" id="hRec" style="font-size:12px">AI戦 ${S.aiWins || 0}勝<br>最高${S.aiBest || 0}連勝${S.dailyStreak ? `・指名${S.dailyStreak}日連続` : ''}</button>
+  </div></div>` : ''}
   <button class="btn a" id="hQuiet" ${S.cur ? 'disabled' : ''}>おとなしくする（怪しさ −${S.hard ? 15 : 25} ／ 生活費 −¥200）</button>
   <button class="btn" id="hSnd" style="border-color:#335">効果音：${SFX.on ? 'オン 🔊' : 'オフ 🔇'}</button>
   <button class="btn" id="hBgm" style="border-color:#335">BGM：${SFX.bgmOn ? 'オン 🎵' : 'オフ 🔇'}</button>
   <button class="btn" id="hVoice" style="border-color:#335">ボイス：${VOICE.on ? 'オン 🗣' : 'オフ 🔇'}</button>
   <button class="btn" id="hHelp" style="border-color:#335">遊び方</button>
   <button class="btn" id="hTitle" style="border-color:#335">タイトルへ</button>`;
-  if ($('#hNext')) $('#hNext').onclick = newContract;
+  if ($('#hNext')) $('#hNext').onclick = () => newContract(false);
   if ($('#hResume')) $('#hResume').onclick = () => openContract();
-  if ($('#hFinal')) $('#hFinal').onclick = startFinal;
+  if ($('#hFinal')) $('#hFinal').onclick = () => startFinal(false);
   if ($('#hBoss')) $('#hBoss').onclick = () => newContract(true);
-  if ($('#hHard')) $('#hHard').onclick = () => modal(`<h3 class="r">二周目（ハード）</h3><div class="small">成功数・所持金・ランクを0に戻して、最初からやり直す。称号は残る。<br><br>・データの値段と怪しさの上がり方が1.5倍<br>・道具を使ったときの怪しさが2倍<br>・依頼の合間に怪しさが自然には下がらない／おとなしくしても−15まで<br>・調査予算が少なめ、最初から気まぐれな標的が多い<br>・最終章の追跡AIは、張り込む場所が多い<br>・評価は1.5倍</div>`, [['やめる', null], ['始める', () => { const keep = { best: Math.max(S.best || 0, S.pts), titles: S.titles || [] }; S = newSave(); S.hard = true; S.best = keep.best; S.titles = keep.titles; save(); susUpdate(); hub(); }, 'r']]);
+  if ($('#hHard')) $('#hHard').onclick = () => modal(`<h3 class="r">二周目（ハード）</h3><div class="small">成功数・所持金・ランクを0に戻して、最初からやり直す。称号は残る。<br><br>・データの値段と怪しさの上がり方が1.5倍<br>・道具を使ったときの怪しさが2倍<br>・依頼の合間に怪しさが自然には下がらない／おとなしくしても−15まで<br>・調査予算が少なめ、最初から気まぐれな標的が多い<br>・最終章の追跡AIは、張り込む場所が多い<br>・評価は1.5倍</div>`, [['やめる', null], ['始める', () => { const keep = keepOf(S); keep.best = Math.max(S.best || 0, S.pts); S = Object.assign(newSave(), keep); S.hard = true; save(); susUpdate(); hub(); }, 'r']]);
   if ($('#hFinal2')) $('#hFinal2').onclick = finalScreen;
+  if ($('#hDaily')) $('#hDaily').onclick = () => newContract(false, true);
+  if ($('#hAI')) $('#hAI').onclick = () => startFinal(true);
+  if ($('#hShop')) $('#hShop').onclick = () => shopScreen('ai');
+  if ($('#hAlbum')) $('#hAlbum').onclick = albumScreen;
+  if ($('#hAch')) $('#hAch').onclick = achScreen;
   $('#hQuiet').onclick = () => { S.money = Math.max(0, S.money - 200); S.sus = Math.max(0, S.sus - (S.hard ? 15 : 25)); save(); susUpdate(); hub(); };
   $('#hSnd').onclick = () => { SFX.setOn(!SFX.on); hub(); };
   $('#hBgm').onclick = () => { SFX.setBgm(!SFX.bgmOn); hub(); };
@@ -415,17 +513,18 @@ function help() {
 }
 function gameOver(why) {
   const best = Math.max(S.best || 0, S.pts); const succ = S.succ;
-  const titles = S.titles || [], hard = S.hard; S = newSave(); S.best = best; S.titles = titles; S.hard = hard; save(); susUpdate(); SFX.ambient(false); SFX.arrest(); setTimeout(() => VOICE.say('ai', '対象を、確保しました。'), 900);
+  const keep = keepOf(S), hard = S.hard; S = Object.assign(newSave(), keep); S.best = best; S.hard = hard; save(); susUpdate(); SFX.ambient(false); SFX.arrest(); setTimeout(() => VOICE.say('ai', '対象を、確保しました。'), 900);
   $('#over').innerHTML = `<div class="big r glow">逮捕</div><div class="panel">${why}<br><br>ゴッシーの行動パターンは、すでに読まれていた。<br>取調室のモニターに、見覚えのあるグラフが映っている。</div>
   <div class="panel small">成功 ${succ}件 ／ 最高評価 ${best.toFixed(1)}</div><button class="btn" id="oRe">最初からやり直す</button>`;
   $('#oRe').onclick = hub; show('over');
 }
 
 /* ================= 依頼 ================= */
-function newContract(boss) {
+function newContract(boss, daily) {
   S.no++; addSus(S.hard ? 0 : -5);
-  const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-  S.cur = { seed, no: S.no, boss: !!boss, spent: 0, bought: {}, used: {}, set: { outlier: false, corr: false, ts: false, cluster: false, anom: false }, tab: 'job', view: 'heat', place: 'all', sel: null, pred: null };
+  const seed = daily ? hstr('gossy-daily-' + today()) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+  if (daily) S.daily = today();
+  S.cur = { seed, no: daily ? 10 : S.no, boss: !!boss, daily: !!daily, spent: 0, bought: {}, used: {}, set: { outlier: false, corr: false, ts: false, cluster: false, anom: false }, tab: 'job', view: 'heat', place: 'all', sel: null, pred: null };
   save(); openContract();
 }
 function openContract() {
@@ -436,7 +535,7 @@ function openContract() {
 function renderJob() {
   const left = T.budget - C.spent;
   $('#job').innerHTML = `
-  <div class="head"><span>依頼 #${C.no}</span><span>予算 <b class="g">${yen(left)}</b></span><span>怪しさ <b class="a">${Math.round(S.sus)}%</b></span></div>
+  <div class="head"><span>${C.daily ? '<b class="a">指名</b> ' : ''}${T.boss ? '<b class="r">大物</b> ' : ''}依頼 #${C.no}</span><span>予算 <b class="g">${yen(left)}</b></span><span>怪しさ <b class="a">${Math.round(S.sus)}%</b></span></div>
   <div class="tabs">${[['job', '依頼'], ['data', 'データ'], ['ana', '分析'], ['go', '実行']].map(([k, n]) => `<button class="tab ${C.tab === k ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div>
   <div id="jc"></div>`;
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => { C.tab = b.dataset.t; save(); renderJob(); });
@@ -634,7 +733,12 @@ function result(plan) {
   let html = '', bossMsg = '';
   if (plan.success) {
     const eff = left / T.budget; const pts = (1 + 2 * eff) * (S.hard ? 1.5 : 1) * (T.boss ? 3 : 1);
-    S.money += T.reward + left; S.succ++; S.pts += pts;
+    const dailyBonus = C.daily ? T.reward : 0;
+    S.money += T.reward + left + dailyBonus; S.succ++; S.pts += pts;
+    S.streak = (S.streak || 0) + 1; S.bestStreak = Math.max(S.bestStreak || 0, S.streak);
+    if (C.daily) { S.dailyStreak = S.dailyLast === today(-1) ? (S.dailyStreak || 0) + 1 : 1; S.dailyLast = today(); bossMsg += `<div class="panel a">指名依頼の特別報酬 ${yen(dailyBonus)}（${S.dailyStreak}日連続）</div>`; }
+    S.album = S.album || []; S.album.unshift({ name: T.name, job: T.job, crime: T.crime, place: pname(plan.place), acc: plan.acc.n, dow: plan.dow, hour: plan.i + 6, boss: T.boss, date: today(), age: 40 + (T.seed % 25), sil: T.sil }); S.album = S.album.slice(0, 120);
+    if (!Object.keys(C.bought).length) checkAch('nodata'); else if (C.spent <= 250) checkAch('frugal');
     if (T.boss) { S.bossWins = (S.bossWins || 0) + 1; S.titles = S.titles || []; for (const [n, ttl] of TITLES) if (S.bossWins === n && !S.titles.includes(ttl)) { S.titles.push(ttl); bossMsg += `<div class="panel a">称号「${ttl}」を手に入れた。</div>`; } }
     const lines = [`翌朝のニュースは天気予報より短かった。`, `町内会の回覧板に「足元にご注意を」と一行だけ載った。`, `保険会社だけが少し困った顔をした。`, `誰も泣かなかった。依頼主だけが小さく笑った。`];
     html = `<div class="big g glow">成功</div><div class="panel">${T.name}（${T.job}）は、${DOW[plan.dow]}曜${plan.i + 6}時の${pname(plan.place)}で「${plan.acc.n}」という不幸な事故に遭った。<br>${pick(rng(C.seed), lines)}</div>
@@ -642,7 +746,7 @@ function result(plan) {
     html += bossMsg;
     if (plan.witness) html += `<div class="panel a">目撃者がいた。怪しさ +15</div>`;
   } else {
-    S.fail++;
+    S.fail++; S.streak = 0;
     const where = plan.day[plan.i];
     html = `<div class="big r glow">失敗</div><div class="panel">標的は来なかった。仕掛けは空振りして、回収の時に防犯カメラに映り込んだ。<br><span class="small dim">（その時間、標的は${where === 'away' ? '町の外' : pname(where)}にいたらしい）</span></div><div class="panel a">怪しさ +12</div>`;
   }
@@ -749,7 +853,7 @@ const City = (() => {
   const emo = (e, x, y, size, rot = 0, al = 1) => { ctx.save(); ctx.globalAlpha = al; ctx.translate(S_(x), S_(y)); ctx.rotate(rot); ctx.font = `${S_(size)}px sans-serif`; ctx.fillText(e, 0, 0); ctx.restore(); };
   const IMPACT = .9;
   // 決着の動き：fly（はね飛ばされる）/ up（打ち上げ）/ squash（下敷き）/ thin（挟まれる）/ sink（沈む）/ char（感電）
-  const REACT = { signal: 'fly', gate: 'up', fall: 'squash', tread: 'fly', drone: 'squash', door: 'thin', cart: 'fly', splash: 'sink', ball: 'fly', kaden: 'char' };
+  const REACT = { manhole: 'drop', thunder: 'char', signal: 'fly', gate: 'up', fall: 'squash', tread: 'fly', drone: 'squash', door: 'thin', cart: 'fly', splash: 'sink', ball: 'fly', kaden: 'char' };
   let lastTick = 0, newsSaid = false, BODY = null, PARTS = [], DROPS = [], crowded = false, AMB = null;
   function impact(q) {
     const an = plan.acc.an || 'fall', r = REACT[an], dir = an === 'tread' || an === 'cart' ? 1 : (Math.random() < .5 ? -1 : 1);
@@ -765,6 +869,7 @@ const City = (() => {
   }
   function stepScene(dt) {
     const B = BODY; if (!B) return;
+    if (B.r === 'drop') { B.vx = B.vy = B.vrot = 0; B.alpha = Math.max(0, 1 - (fxT - IMPACT) / .7); }
     if (B.r === 'thin' && fxT < IMPACT + .9) { B.vx = B.vy = 0; }
     else if (B.r === 'thin' && !B.fell) { B.fell = 1; B.vx = 4; B.vrot = 3; }
     B.z += B.vz * dt; B.vz -= 90 * dt;
@@ -789,7 +894,7 @@ const City = (() => {
     const an = plan.acc.an || 'fall', tp = pos(plan.place);
     const q = fxQ || [tp.x, tp.y]; const x = q[0], y = q[1];
     // 血だまり・焦げ跡（下に描く）
-    if (BODY && BODY.rest && BODY.r !== 'sink') {
+    if (BODY && BODY.rest && BODY.r !== 'sink' && BODY.r !== 'drop') {
       const g = Math.min(1, (f - BODY.rest) / 3.5);
       if (BODY.r === 'char') { ctx.fillStyle = 'rgba(20,20,20,.55)'; ctx.beginPath(); ctx.ellipse(S_(BODY.x), S_(BODY.y), S_(5 * g + 1), S_(3.5 * g + 1), BODY.rot, 0, 7); ctx.fill(); }
       else { ctx.fillStyle = 'rgba(105,0,0,.88)'; for (const [dx, dy, rr] of BODY.pool || (BODY.pool = [...Array(6)].map(() => [(Math.random() - .5) * 2.6, (Math.random() - .5) * 1.8, 1.2 + Math.random() * 1.4]))) { ctx.beginPath(); ctx.arc(S_(BODY.x + dx * g), S_(BODY.y + dy * g), S_(rr * g * 1.4), 0, 7); ctx.fill(); } }
@@ -817,12 +922,21 @@ const City = (() => {
       ctx.fillRect(S_(x + g), S_(y - 5), S_(6), S_(9)); ctx.strokeRect(S_(x + g), S_(y - 5), S_(6), S_(9));
     } else if (an === 'cart') {
       const cx = f < IMPACT ? x - 40 + 40 * (f / IMPACT) : x + Math.min(12, (f - IMPACT) * 25);
-      emo('🛒', cx - 3, y, 6, f < IMPACT ? 0 : .5);
+      emo(plan.acc.fx || '🛒', cx - 3, y, 6, f < IMPACT ? 0 : .5);
     } else if (an === 'splash') {
       if (f < IMPACT) { ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = S_(1.2); ctx.beginPath(); ctx.moveTo(S_(x - 7), S_(y + 2 + Math.max(0, f - .5) * 8)); ctx.lineTo(S_(x + 7), S_(y + 2)); ctx.stroke(); }
     } else if (an === 'ball') {
       const pts = [[x - 30, y - 20], [x + 15, y - 25], [x - 15, y + 15], [x + 20, y + 5], [x, y]];
       if (f < IMPACT) { const s = f / IMPACT * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(s)), u = s - i; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(S_(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u), S_(pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u), S_(.7), 0, 7); ctx.fill(); }
+    } else if (an === 'manhole') {
+      const rr = f < .4 ? 0 : Math.min(2.8, (f - .4) * 6);
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(S_(x), S_(y + .5), S_(rr), S_(rr * .8), 0, 0, 7); ctx.fill();
+      if (f < IMPACT) { ctx.fillStyle = '#6b6b6b'; ctx.beginPath(); ctx.ellipse(S_(x + rr * 1.2), S_(y + .5), S_(2.8), S_(2.2), 0, 0, 7); ctx.fill(); }
+      else { ctx.fillStyle = '#6b6b6b'; ctx.beginPath(); ctx.ellipse(S_(x + 4), S_(y + 2), S_(2.8), S_(2.2), .4, 0, 7); ctx.fill(); if (f > IMPACT + 2) emo('🚧', x - 5, y - 2, 5); }
+    } else if (an === 'thunder') {
+      ctx.fillStyle = `rgba(0,0,30,${Math.min(.45, f * .5)})`; ctx.fillRect(S_(x - 40), S_(y - 40), S_(80), S_(80));
+      emo('☁️', x, y - 20, 12); emo('☁️', x - 8, y - 22, 9); emo('☁️', x + 9, y - 21, 9);
+      if (f > IMPACT - .05 && f < IMPACT + .35) { ctx.strokeStyle = '#fff'; ctx.lineWidth = S_(.9); ctx.shadowColor = '#9cf'; ctx.shadowBlur = 18; ctx.beginPath(); let lx = x, ly = y - 18; ctx.moveTo(S_(lx), S_(ly)); while (ly < y) { lx += (Math.random() - .5) * 5; ly += 3; ctx.lineTo(S_(lx), S_(Math.min(ly, y))); } ctx.stroke(); ctx.shadowBlur = 0; }
     } else if (an === 'kaden') {
       const rx = f < IMPACT ? x - 16 + 13 * (f / IMPACT) : x - 4; emo('🤖', rx, y, 5);
       if (f > IMPACT - .3 && f < IMPACT + 1.2) { ctx.strokeStyle = Math.random() < .5 ? '#fff' : '#7df'; ctx.lineWidth = 2; ctx.beginPath(); let lx = rx + 2, ly = y; ctx.moveTo(S_(lx), S_(ly)); for (let k = 0; k < 5; k++) { lx += .9; ly += (Math.random() - .5) * 3; ctx.lineTo(S_(lx), S_(ly)); } ctx.stroke(); }
@@ -837,7 +951,7 @@ const City = (() => {
       if (BODY.r === 'char') for (let k = 0; k < 3; k++) { ctx.fillStyle = `rgba(90,90,90,${.35 - k * .1})`; ctx.beginPath(); ctx.arc(S_(BODY.x + k * .6), S_(BODY.y - 2 - k * 2 - (f * 2 % 2)), S_(1 + k * .5), 0, 7); ctx.fill(); }
       if (BODY.r === 'sink') for (let k = 0; k < 4; k++) { ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(S_(BODY.x - 1.5 + k), S_(BODY.y - ((f * 5 + k * 1.7) % 5)), S_(.35), 0, 7); ctx.fill(); }
       // 白い布
-      if (f > IMPACT + 4.4 && BODY.r !== 'sink') { ctx.save(); ctx.globalAlpha = Math.min(1, (f - IMPACT - 4.4) * 2); ctx.translate(S_(BODY.x), S_(BODY.y)); ctx.rotate(BODY.rot); ctx.fillStyle = '#f4f4f0'; ctx.strokeStyle = '#ccc'; ctx.lineWidth = 1; roundRect(S_(-4.2), S_(-2.4), S_(8), S_(4.8), S_(1.2)); ctx.fill(); ctx.stroke(); ctx.restore(); }
+      if (f > IMPACT + 4.4 && BODY.r !== 'sink' && BODY.r !== 'drop') { ctx.save(); ctx.globalAlpha = Math.min(1, (f - IMPACT - 4.4) * 2); ctx.translate(S_(BODY.x), S_(BODY.y)); ctx.rotate(BODY.rot); ctx.fillStyle = '#f4f4f0'; ctx.strokeStyle = '#ccc'; ctx.lineWidth = 1; roundRect(S_(-4.2), S_(-2.4), S_(8), S_(4.8), S_(1.2)); ctx.fill(); ctx.stroke(); ctx.restore(); }
     }
     // 救急車
     if (AMB) {
@@ -949,7 +1063,7 @@ function gossyLaugh(cb) {
       <rect width="512" height="512" fill="#010302"/>
       <g opacity="${fl}" transform="translate(256 ${262 + bob}) scale(${z}) translate(-256 -240)">
         <g transform="translate(26 6) scale(.9)">${face({ smile: sm, squint: sq })}${glint}${hands()}</g></g>
-      <rect width="512" height="512" fill="url(#ul)"/><rect width="512" height="512" fill="url(#vg)"/>
+      <rect width="512" height="512" fill="url(#ul)"/>${S.equip && S.equip.pet ? petCat(400, 500, .9) : ''}<rect width="512" height="512" fill="url(#vg)"/>
       ${Math.random() < .12 ? `<rect y="${Math.random() * 512}" width="512" height="${2 + Math.random() * 8}" fill="#39ff7a" opacity=".18"/>` : ''}`;
     let txt = ''; for (const [at, l] of lines) if (t > at) { const n = Math.min(l.length, Math.floor((t - at) * 14)); txt += `<div>${l.slice(0, n)}</div>`; }
     const nTyped = txt.length; if (nTyped > typed) { typed = nTyped; SFX.type(); }
@@ -963,70 +1077,105 @@ function gossyLaugh(cb) {
 }
 
 /* ================= 最終章 ================= */
-function startFinal() {
-  S.final = { night: 0, hist: [], caught: 0, decoy: 2, useDecoy: false, last: null };
+function startFinal(replay) {
+  const extra = [6, 7, 8, 9].filter(k => (S.owned || {})['h' + k]);
+  S.final = { night: 0, hist: [], caught: 0, decoy: 2, useDecoy: false, last: null, replay: !!replay, hides: [0, 1, 2, 3, 4, 5, ...extra], info: null };
   save(); setTimeout(() => VOICE.say('ai', '対象、ゴッシー。行動予測を、開始します。'), 300);
-  modal(`<h3 class="r">最終章：予測される側</h3><div class="small">追跡AIは、ゴッシーの買ったデータ、アクセスした時刻、帰った時刻をすべて数えていた。<br><br>これから7晩、毎晩どこかに身を隠す。AIは過去の選び方からあなたの次の行動を予測し、そこへ捜査員を送る。<br><br>・同じ場所ばかり選ぶと「最頻」で読まれる<br>・わざと順番に変えると「並び」で読まれる<br>・「囮データ」を流すと、その晩のAIの予測は狂う（2回まで）<br><br>3回包囲されたら終わり。7晩逃げ切れば、街から消えられる。</div>`, [['始める', finalScreen, 'r']]);
+  const inv = S.inv || {};
+  const body = replay
+    ? `追跡AIとの7晩の勝負。何度でも挑める。<br><br>・隠れ先：${S.final.hides.length}か所<br>・囮データ：2回＋手持ち${inv.decoy || 0}回<br>・情報屋：手持ち${inv.info || 0}回／逃走車：手持ち${inv.car || 0}台<br><br>3回包囲されたら負け（逮捕はされない）。逃げ切れば賞金${yen(30000 * (S.hard ? 1.5 : 1))}。<br>闇市で道具を買い足せる。`
+    : `追跡AIは、ゴッシーの買ったデータ、アクセスした時刻、帰った時刻をすべて数えていた。<br><br>これから7晩、毎晩どこかに身を隠す。AIは過去の選び方からあなたの次の行動を予測し、そこへ捜査員を送る。<br><br>・同じ場所ばかり選ぶと「最頻」で読まれる<br>・わざと順番に変えると「並び」で読まれる<br>・「囮データ」を流すと、その晩のAIの予測は狂う（2回まで）<br><br>3回包囲されたら終わり。7晩逃げ切れば、街から消えられる。`;
+  modal(`<h3 class="r">${replay ? '追跡AI戦' : '最終章：予測される側'}</h3><div class="small">${body}</div>`, [['始める', finalScreen, 'r']]);
 }
-function aiPreds(hist) {
-  const n = hist.length, cnt = Array(6).fill(0); hist.forEach(h => cnt[h]++);
+// hist は「隠れ先の番号（0〜N-1）」の並び
+function aiPreds(hist, N) {
+  const n = hist.length, cnt = Array(N).fill(0); hist.forEach(h => cnt[h]++);
   const last = hist[n - 1], prev = hist[n - 2];
   const argmax = (arr, ex = -1) => { let b = -1, bv = -1; arr.forEach((v, i) => { if (i !== ex && v > bv) { bv = v; b = i; } }); return b; };
-  const fol = Array(6).fill(0); for (let k = 1; k < n; k++) if (hist[k - 1] === last) fol[hist[k]]++;
+  const fol = Array(N).fill(0); for (let k = 1; k < n; k++) if (hist[k - 1] === last) fol[hist[k]]++;
   const least = () => { let b = -1, bv = 1e9; cnt.forEach((v, i) => { if (i !== last && v < bv) { bv = v; b = i; } }); return b; };
   return {
     '日常パターン': 0,
     '最頻': n ? argmax(cnt) : 0,
     '直前のつながり': n >= 2 && fol.some(v => v) ? argmax(fol) : (n ? argmax(cnt) : 0),
     '逆張り読み': n ? least() : 1,
-    '並び': n >= 2 ? ((last + (last - prev)) % 6 + 6) % 6 : (n ? (last + 1) % 6 : 1),
+    '並び': n >= 2 ? ((last + (last - prev)) % N + N) % N : (n ? (last + 1) % N : 1),
     'くり返し': n ? last : 0,
   };
 }
-function aiScores(hist) {
-  const sc = {}; for (const k in aiPreds([])) sc[k] = 0;
-  for (let t = 0; t < hist.length; t++) { const p = aiPreds(hist.slice(0, t)); for (const k in p) if (p[k] === hist[t]) sc[k]++; }
+function aiScores(hist, N) {
+  const sc = {}; for (const k in aiPreds([], N)) sc[k] = 0;
+  for (let t = 0; t < hist.length; t++) { const p = aiPreds(hist.slice(0, t), N); for (const k in p) if (p[k] === hist[t]) sc[k]++; }
   return sc;
 }
+const aiWant = (n) => S.hard ? (n >= 4 ? 3 : 2) : (n >= 3 ? 2 : 1);
 function aiSearch(F) {
-  const n = F.hist.length, p = aiPreds(F.hist), sc = aiScores(F.hist);
+  const N = F.hides.length, n = F.hist.length, p = aiPreds(F.hist, N), sc = aiScores(F.hist, N);
   if (n === 0) return { spots: [0], strat: ['日常パターン'] };
   const order = Object.keys(sc).filter(k => k !== '日常パターン').sort((a, b) => sc[b] - sc[a]);
   const spots = [p[order[0]]], strat = [order[0]];
-  const want = S.hard ? (n >= 4 ? 3 : 2) : (n >= 3 ? 2 : 1);
+  const want = aiWant(n);
   for (const k of order.slice(1)) { if (spots.length >= want) break; if (!spots.includes(p[k])) { spots.push(p[k]); strat.push(k); } }
-  for (let k = 0; spots.length < want && k < 6; k++) if (!spots.includes(k)) { spots.push(k); strat.push('しらみつぶし'); }
+  for (let k = 0; spots.length < want && k < N; k++) if (!spots.includes(k)) { spots.push(k); strat.push('しらみつぶし'); }
   return { spots, strat };
 }
+const hideName = (F, pos) => HIDE[F.hides[pos]], hideEmo = (F, pos) => HIDE_E[F.hides[pos]];
 function finalScreen() {
-  const F = S.final; show('final');
-  const sc = aiScores(F.hist); const cnt = Array(6).fill(0); F.hist.forEach(h => cnt[h]++); const mx = Math.max(1, ...cnt);
-  let h = `<h2 class="r glow">&gt; 最終章　${F.night + 1} / 7 晩目</h2>
+  const F = S.final; show('final'); const inv = S.inv = S.inv || {};
+  if (!F.hides) F.hides = [0, 1, 2, 3, 4, 5];
+  const N = F.hides.length, sc = aiScores(F.hist, N); const cnt = Array(N).fill(0); F.hist.forEach(h => cnt[h]++); const mx = Math.max(1, ...cnt);
+  const decoys = F.decoy + (inv.decoy || 0);
+  let h = `<h2 class="r glow">&gt; ${F.replay ? '追跡AI戦' : '最終章'}　${F.night + 1} / 7 晩目</h2>
   <div class="panel"><div class="kv"><span>包囲された回数</span><b class="r">${'●'.repeat(F.caught)}${'○'.repeat(3 - F.caught)}</b></div>
-  <div class="kv"><span>囮データ</span><b class="a">残り${F.decoy}</b></div>
-  <div class="small dim">AIが今夜張り込む場所：${S.hard ? (F.night >= 4 ? 3 : 2) : (F.night >= 3 ? 2 : 1)}か所</div></div>`;
+  <div class="kv"><span>囮データ</span><b class="a">残り${decoys}</b></div>
+  ${inv.car ? `<div class="kv"><span>逃走車</span><b class="a">${inv.car}台（包囲されたら自動で使う）</b></div>` : ''}
+  <div class="small dim">AIが今夜張り込む場所：${F.night === 0 ? 1 : aiWant(F.night)}か所</div></div>`;
   if (F.last) h += `<div class="panel small">${F.last}</div>`;
-  h += `<div class="panel"><div class="small a">追跡AIが見ている、あなたの選び方</div>${HIDE.map((n, k) => `<div class="bar"><span>${HIDE_E[k]} ${n}</span><i style="width:${cnt[k] / mx * 60}%"></i><span>${cnt[k]}</span></div>`).join('')}
+  if (F.info) h += `<div class="panel small a">情報屋：「${F.info}」</div>`;
+  h += `<div class="panel"><div class="small a">追跡AIが見ている、あなたの選び方</div>${F.hides.map((_, k) => `<div class="bar"><span>${hideEmo(F, k)} ${hideName(F, k)}</span><i style="width:${cnt[k] / mx * 60}%"></i><span>${cnt[k]}</span></div>`).join('')}
   <div class="small a" style="margin-top:6px">AIの読み方と、これまでの的中数</div><div class="small">${Object.keys(sc).filter(k => k !== '日常パターン').map(k => `${k} ${sc[k]}`).join('　')}</div></div>
-  <label class="acc"><input type="checkbox" id="dc" ${F.useDecoy ? 'checked' : ''} ${F.decoy ? '' : 'disabled'}><span>今夜は囮データを流す</span></label>
-  <div class="hide">${HIDE.map((n, k) => `<button class="btn" data-h="${k}">${HIDE_E[k]} ${n}</button>`).join('')}</div>`;
+  <label class="acc"><input type="checkbox" id="dc" ${F.useDecoy ? 'checked' : ''} ${decoys ? '' : 'disabled'}><span>今夜は囮データを流す</span></label>
+  ${inv.info && !F.info ? `<button class="btn a" id="infoB">情報屋に聞く（手持ち${inv.info}回）</button>` : ''}
+  <div class="hide">${F.hides.map((_, k) => `<button class="btn" data-h="${k}">${hideEmo(F, k)} ${hideName(F, k)}</button>`).join('')}</div>`;
   $('#final').innerHTML = h;
   $('#dc').onchange = e => { F.useDecoy = e.target.checked; save(); };
+  if ($('#infoB')) $('#infoB').onclick = () => {
+    inv.info--; const ai = aiSearch(F);
+    F.info = F.hist.length === 0 ? '初日の奴らは、あんたの普段の居場所を張る。つまり自宅だ。' : `今夜の奴らは「${ai.strat[0]}」で読んでくる。${ai.strat.length > 1 ? `控えに「${ai.strat.slice(1).join('」「')}」も使う。` : ''}`;
+    save(); SFX.buy(); finalScreen();
+  };
   document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => night(+b.dataset.h));
 }
 function night(choice) {
-  const F = S.final; let ai = aiSearch(F); let note = '';
-  if (F.useDecoy && F.decoy > 0) { F.decoy--; const r = Math.random; const k = ai.spots.length; ai = { spots: shuffle(r, [0, 1, 2, 3, 4, 5]).slice(0, k), strat: ai.strat.map(() => '囮に釣られた') }; note = '（囮データでAIの予測が狂った）'; }
-  F.useDecoy = false;
-  const caught = ai.spots.includes(choice);
+  const F = S.final, inv = S.inv = S.inv || {}, N = F.hides.length; let ai = aiSearch(F); let note = '';
+  if (F.useDecoy && F.decoy + (inv.decoy || 0) > 0) {
+    if (F.decoy > 0) F.decoy--; else inv.decoy--;
+    const k = ai.spots.length; ai = { spots: shuffle(Math.random, [...Array(N).keys()]).slice(0, k), strat: ai.strat.map(() => '囮に釣られた') }; note = '（囮データでAIの予測が狂った）';
+  }
+  F.useDecoy = false; F.info = null;
+  let caught = ai.spots.includes(choice), car = false;
+  if (caught && inv.car > 0) { inv.car--; caught = false; car = true; }
   F.hist.push(choice); F.night++;
   if (caught) F.caught++;
-  F.last = `${F.night}晩目：あなたは${HIDE[choice]}へ。AIは ${ai.spots.map((s, k) => `${HIDE[s]}（${ai.strat[k]}）`).join('、')} を張った。${note}<br>${caught ? '<b class="r">包囲された。かろうじて裏口から逃げた。</b>' : '<b class="g">捜査員は空振りした。</b>'}`;
-  save(); caught ? (SFX.alert(), SFX.siren('police', 2.5)) : SFX.chime();
-  VOICE.say('ai', caught ? '対象を、包囲。…逃走を確認。' : '対象、発見できず。予測モデルを、更新します。');
-  if (F.caught >= 3) { S.final = null; save(); return gameOver('追跡AIに3回包囲された。'); }
-  if (F.night >= 7) return ending();
+  F.last = `${F.night}晩目：あなたは${hideName(F, choice)}へ。AIは ${ai.spots.map((s, k) => `${hideName(F, s)}（${ai.strat[k]}）`).join('、')} を張った。${note}<br>${car ? '<b class="a">包囲された！…が、逃走車で振り切った。</b>' : caught ? '<b class="r">包囲された。かろうじて裏口から逃げた。</b>' : '<b class="g">捜査員は空振りした。</b>'}`;
+  save(); caught || car ? (SFX.alert(), SFX.siren('police', 2.5)) : SFX.chime();
+  VOICE.say('ai', caught || car ? '対象を、包囲。…逃走を確認。' : '対象、発見できず。予測モデルを、更新します。');
+  if (F.caught >= 3) { if (F.replay) return replayEnd(false); S.final = null; save(); return gameOver('追跡AIに3回包囲された。'); }
+  if (F.night >= 7) return F.replay ? replayEnd(true) : ending();
   finalScreen();
+}
+function replayEnd(win) {
+  S.final = null;
+  const prize = Math.round(30000 * (S.hard ? 1.5 : 1));
+  if (win) { S.money += prize; S.aiWins = (S.aiWins || 0) + 1; S.aiStreak = (S.aiStreak || 0) + 1; S.aiBest = Math.max(S.aiBest || 0, S.aiStreak); }
+  else S.aiStreak = 0;
+  save();
+  VOICE.say('ai', win ? '対象の行動パターン、検出できません。' : '対象を、確保。…今回は、こちらの勝ちです。');
+  $('#result').innerHTML = win
+    ? `<div class="big g glow">逃げ切った</div><div class="panel">追跡AIの予測は、7晩とも空振りした。<div class="kv"><span>賞金</span><b class="g">${yen(prize)}</b></div><div class="kv"><span>連勝</span><b>${S.aiStreak}</b></div></div>`
+    : `<div class="big r glow">捕まった</div><div class="panel">3回包囲された。ゴッシーの癖は、まだ読まれている。<br><span class="small dim">（追跡AI戦では逮捕されない。また挑める）</span></div>`;
+  $('#result').innerHTML += `<button class="btn" id="eB">分析室へ</button>`;
+  $('#eB').onclick = hub; show('result'); win ? SFX.success() : SFX.fail();
 }
 function ending() {
   S.final = null; S.cleared = true; S.sus = 0; if (S.hard) { S.titles = S.titles || []; if (!S.titles.includes('二周目の死神')) S.titles.push('二周目の死神'); } save(); susUpdate();
@@ -1034,6 +1183,55 @@ function ending() {
   $('#result').innerHTML = `<div class="big g glow">逃げ切った</div><div class="panel">7日目の朝、追跡AIの予測欄は空白になった。<br><br>データの上では、ゴッシーはどこにもいない。<br>平均にも、外れ値にも、もう入っていない。<br><br>明るい街では、今日も人と車が何も知らずに動いている。<br>その中のどれか一つが、ゴッシーかもしれない。</div>
   <div class="panel small dim">― END ―<br>依頼はこのまま続けられる。</div><button class="btn" id="eB">分析室へ</button>`;
   $('#eB').onclick = hub; show('result');
+}
+
+/* ================= 闇市・着替え ================= */
+function shopScreen(tab) {
+  S.owned = S.owned || {}; S.inv = S.inv || {}; S.equip = S.equip || {};
+  const tabs = [['ai', '追跡AI戦'], ['look', '着せ替え'], ['acc', '事故'], ['theme', '模様替え']];
+  let h = `<div class="head"><span class="a">🕶 闇市</span><span>所持金 <b class="g">${yen(S.money)}</b></span></div>
+  <div class="row" style="align-items:center;margin-top:6px"><div style="flex:none;width:120px;border-radius:10px;overflow:hidden;border:1px solid var(--gd)">${gossyArt().replace('max-width:340px', 'display:block')}</div>
+  <div class="small dim">「…いらっしゃい。金さえあれば、なんでも揃う」</div></div>
+  <div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${tab === k ? 'on' : ''}" data-st="${k}">${n}</button>`).join('')}</div>`;
+  const items = SHOP[tab];
+  for (const it of items) {
+    const own = S.owned[it.id], cnt = S.inv[it.id] || 0, can = S.money >= it.p;
+    let btn;
+    if (it.inv) btn = `<button class="chip ${can ? '' : 'lock'}" data-buy="${it.id}">買う ${yen(it.p)}</button>`;
+    else if (!own) btn = `<button class="chip ${can ? '' : 'lock'}" data-buy="${it.id}">買う ${yen(it.p)}</button>`;
+    else if (it.slot) { const on = S.equip[it.slot] === it.v; btn = `<button class="chip ${on ? 'on' : ''}" data-eq="${it.id}">${on ? '外す' : '身につける'}</button>`; }
+    else if (tab === 'theme') { const on = S.equip.theme === it.v; btn = `<button class="chip ${on ? 'on' : ''}" data-th="${it.v}">${on ? '使用中' : '使う'}</button>`; }
+    else btn = `<span class="small g">購入済み</span>`;
+    h += `<div class="src"><div class="row"><div><div class="nm">${it.n}${it.inv ? ` <span class="small a">手持ち${cnt}</span>` : ''}</div>${it.d ? `<div class="small dim">${it.d}</div>` : ''}</div><div style="flex:none">${btn}</div></div></div>`;
+  }
+  if (tab === 'theme') h = h.replace('<div class="src">', `<div class="src"><div class="row"><div><div class="nm">緑（標準）</div></div><div style="flex:none"><button class="chip ${!S.equip.theme || S.equip.theme === 'green' ? 'on' : ''}" data-th="green">${!S.equip.theme || S.equip.theme === 'green' ? '使用中' : '使う'}</button></div></div></div><div class="src">`);
+  if (tab === 'acc') h += `<div class="small dim">買った事故は、その場所の「実行」で選べるようになる。</div>`;
+  h += `<button class="btn" id="shBack">分析室へ戻る</button>`;
+  $('#shop').innerHTML = h; show('shop');
+  document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => shopScreen(b.dataset.st));
+  document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+    const it = items.find(x => x.id === b.dataset.buy); if (S.money < it.p) { toast('所持金が足りない'); return; }
+    S.money -= it.p; if (it.inv) S.inv[it.id] = (S.inv[it.id] || 0) + 1; else { S.owned[it.id] = 1; if (it.slot) S.equip[it.slot] = it.v; if (tab === 'theme') S.equip.theme = it.v; }
+    save(); applyLook(); SFX.buy(); checkAch(); shopScreen(tab);
+  });
+  document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { const it = items.find(x => x.id === b.dataset.eq); S.equip[it.slot] = S.equip[it.slot] === it.v ? null : it.v; save(); applyLook(); shopScreen(tab); });
+  document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { S.equip.theme = b.dataset.th; save(); applyLook(); shopScreen(tab); });
+  $('#shBack').onclick = hub;
+}
+/* ================= 標的アルバム ================= */
+function albumScreen() {
+  const al = S.album || [];
+  let h = `<h2 class="glow">&gt; 標的アルバム</h2><div class="small dim">仕留めた標的の新聞の切り抜き（${al.length}件）</div>`;
+  if (!al.length) h += `<div class="panel">まだ何もない。</div>`;
+  for (const a of al) h += `<div class="news"><div class="nh">${a.boss ? '【大物】' : ''}${a.place}で${a.acc}　${a.job}の${a.name.split(' ')[0]}さん死亡</div>
+    <div class="row" style="align-items:flex-start"><div style="flex:none;width:56px">${silSVG(a.sil || { w: 1 }, '#3a2c1a')}</div><div class="nb">${DOW[a.dow]}曜${a.hour}時ごろ、${a.place}で${a.acc}があり、${a.job}の${a.name}さん（${a.age}）が死亡した。${a.name.split(' ')[0]}さんをめぐっては「${a.crime}」との噂もあった。警察は不幸な事故とみて調べている。</div></div>
+    <div class="nd">${a.date}</div></div>`;
+  h += `<button class="btn" id="alBack">分析室へ戻る</button>`;
+  $('#album').innerHTML = h; show('album'); $('#alBack').onclick = hub;
+}
+function achScreen() {
+  checkAch(); const a = S.ach || {}; const n = ACH.filter(x => a[x[0]]).length;
+  modal(`<h3>🏆 実績（${n} / ${ACH.length}）</h3>${ACH.map(([id, nm, d]) => `<div class="kv small"><span>${a[id] ? '✅' : '⬜'} <b class="${a[id] ? 'a' : 'dim'}">${nm}</b><br><span class="dim">${d}</span></span></div>`).join('')}`);
 }
 
 /* ================= 起動 ================= */

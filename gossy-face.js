@@ -1,14 +1,20 @@
 // ゴッシー（架空の人物）の似顔絵パーツ
 // 架空の人物ゴッシーの似顔絵（SVGパーツ）
+// 着せ替え（window.LOOK：shirt / glasses / hat / pet）
+const SHIRT = { stripe: 'url(#st)', suit: '#17191f', lab: '#f2f2ef', aloha: 'url(#al)', hood: '#1d1f24' };
 function face(o={}){
 const g=o.glow||'#39ff7a', sm=o.smile||0, sq=o.squint||0;
 const eh=1-sq*.75, br=sq*8;
+const L=o.look||window.LOOK||{}, sh=L.shirt||'stripe';
 return `
 <g>
+${sh==='hood'?'<path d="M96 300 Q90 70 256 56 Q422 70 416 300 Q420 380 360 400 L152 400 Q92 380 96 300Z" fill="#1d1f24"/>':''}
 <!-- 首・シャツ -->
 <path d="M196 330 L196 400 L316 400 L316 330Z" fill="#d9a57c"/>
-<path d="M40 560 L60 450 Q100 390 196 375 L256 430 L316 375 Q412 390 452 450 L472 560Z" fill="url(#st)"/>
-<path d="M196 368 L256 430 L226 462 L178 392Z M316 368 L256 430 L286 462 L334 392Z" fill="#f4f4f2" stroke="#b9b9b9" stroke-width="3"/>
+<path d="M40 560 L60 450 Q100 390 196 375 L256 430 L316 375 Q412 390 452 450 L472 560Z" fill="${SHIRT[sh]||SHIRT.stripe}"/>
+${sh==='suit'?'<path d="M196 372 L256 430 L316 372 L300 380 L256 420 L212 380Z" fill="#fff"/><path d="M248 425 L264 425 L270 470 L256 520 L242 470Z" fill="#b01818"/>':''}
+${sh==='lab'?'<path d="M256 430 L256 560" stroke="#ccc" stroke-width="3"/><rect x="330" y="470" width="50" height="40" fill="none" stroke="#ccc" stroke-width="3"/>':''}
+${sh!=='hood'?`<path d="M196 368 L256 430 L226 462 L178 392Z M316 368 L256 430 L286 462 L334 392Z" fill="${sh==='suit'?'#17191f':'#f4f4f2'}" stroke="#b9b9b9" stroke-width="3"/>`:'<path d="M200 380 L256 440 L312 380" fill="none" stroke="#333" stroke-width="8"/><path d="M236 440 v50 M276 440 v50" stroke="#aaa" stroke-width="4"/>'}
 <!-- 耳 -->
 <ellipse cx="140" cy="250" rx="20" ry="30" fill="#dba57a"/><ellipse cx="372" cy="250" rx="20" ry="30" fill="#dba57a"/>
 <!-- 顔（丸く頬がふっくら） -->
@@ -41,8 +47,20 @@ return `
 ${sm>.45?`<path d="M${224-sm*14} ${326-sm*14} Q256 ${328-sm*4} ${296+sm*12} ${318-sm*18} Q258 ${334+sm*28} ${224-sm*14} ${326-sm*14}Z" fill="#3a1410"/>
 <path d="M${226-sm*12} ${326-sm*13} Q256 ${329-sm*4} ${294+sm*11} ${318-sm*17} Q258 ${334+sm*18} ${226-sm*12} ${326-sm*13}Z" fill="#f4efe2"/>`:''}
 <path d="M${224-sm*14} ${326-sm*14} Q256 ${332-sm*4} ${296+sm*12} ${318-sm*18}" stroke="#7a4a36" stroke-width="5" fill="none" stroke-linecap="round"/>
-4 292 326" stroke="#c48a68" stroke-width="3" fill="none"/>
+${gear(L)}
 </g>`;}
+function gear(L){
+  let h='';
+  if(L.glasses==='black') h+='<g fill="none" stroke="#111" stroke-width="7"><rect x="178" y="220" width="66" height="40" rx="10"/><rect x="270" y="218" width="66" height="40" rx="10"/><path d="M244 238 h26 M178 236 l-34 -6 M336 234 l34 -6"/></g>';
+  if(L.glasses==='sun') h+='<g fill="#0b0b0b" stroke="#000" stroke-width="5"><path d="M176 222 h70 q-2 40 -36 40 q-34 0 -34 -40Z"/><path d="M268 220 h70 q0 40 -34 40 q-34 0 -36 -40Z"/><path d="M246 230 h22 M176 226 l-32 -6 M338 224 l32 -6" fill="none"/></g><path d="M190 228 l14 0" stroke="#666" stroke-width="4"/>';
+  if(L.glasses==='mono') h+='<circle cx="302" cy="238" r="30" fill="none" stroke="#d4af37" stroke-width="6"/><path d="M330 250 Q360 330 340 400" fill="none" stroke="#d4af37" stroke-width="3"/>';
+  if(L.hat==='fedora') h+='<ellipse cx="256" cy="132" rx="160" ry="30" fill="#2a2a2e"/><path d="M160 132 Q166 52 256 48 Q346 52 352 132Z" fill="#323238"/><path d="M164 112 Q256 124 348 112 L350 130 Q256 142 162 130Z" fill="#7a1010"/>';
+  if(L.hat==='knit') h+='<path d="M140 168 Q140 40 256 36 Q372 40 372 168Z" fill="#a33"/><rect x="134" y="150" width="244" height="36" rx="16" fill="#822"/><circle cx="256" cy="34" r="22" fill="#c55"/><g stroke="#922" stroke-width="5">'+[170,200,230,260,290,320,350].map(x=>`<path d="M${x} 154 v28"/>`).join('')+'</g>';
+  if(L.hat==='crown') h+='<path d="M170 140 L182 60 L220 104 L256 44 L292 104 L330 60 L342 140Z" fill="#e8b923" stroke="#a07800" stroke-width="5"/><circle cx="256" cy="80" r="10" fill="#d22"/><circle cx="200" cy="112" r="7" fill="#29f"/><circle cx="312" cy="112" r="7" fill="#29f"/>';
+  return h;
+}
+// 黒猫（目が光る）
+function petCat(x,y,k=1){return `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 0 Q-4 -40 14 -58 L10 -84 L30 -66 Q40 -70 50 -66 L70 -84 L66 -58 Q84 -40 80 0Z" fill="#050505" stroke="#39ff7a" stroke-opacity=".35" stroke-width="2"/><path d="M80 -6 Q118 -10 110 -50" fill="none" stroke="#050505" stroke-width="9" stroke-linecap="round"/><ellipse cx="26" cy="-42" rx="6" ry="4" fill="#ffd400"/><ellipse cx="54" cy="-42" rx="6" ry="4" fill="#ffd400"/><path d="M26 -45 v6 M54 -45 v6" stroke="#000" stroke-width="2"/></g>`;}
 function hands(){return `
 <g fill="#e3ad84" stroke="#8a5a3c" stroke-width="3">
 <path d="M120 560 Q150 470 220 440 L250 380 Q258 372 262 386 L250 450 L200 560Z"/>
@@ -50,4 +68,5 @@ function hands(){return `
 <path d="M226 440 L246 392 M236 452 L252 404 M286 440 L266 392 M276 452 L260 404" fill="none" stroke-width="3"/>
 </g>`;}
 const defs=`<defs><pattern id="st" width="22" height="22" patternUnits="userSpaceOnUse"><rect width="22" height="22" fill="#e6ece6"/><rect width="9" height="22" fill="#2f7353"/></pattern>
+<pattern id="al" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="#d9542b"/><g fill="#ffe9a8"><circle cx="15" cy="15" r="7"/><circle cx="23" cy="11" r="5"/><circle cx="9" cy="10" r="5"/><circle cx="45" cy="44" r="7"/><circle cx="52" cy="38" r="5"/></g><path d="M30 30 q10 -14 22 -6 q-10 4 -22 6Z M2 50 q8 -10 18 -4Z" fill="#2f8a4c"/></pattern>
 <radialGradient id="bg" cx="70%" cy="20%" r="90%"><stop offset="0" stop-color="#1f5a3e"/><stop offset="1" stop-color="#020604"/></radialGradient></defs>`;

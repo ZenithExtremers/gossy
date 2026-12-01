@@ -83,3 +83,10 @@ label.acc input{accent-color:var(--a)}
 .lt{min-height:84px;margin-top:10px;color:#39ff7a;font-size:18px;text-align:center;text-shadow:0 0 10px rgba(57,255,122,.8);letter-spacing:.15em}
 .lh{color:#3d6b4b;font-size:12px;height:18px}
 @keyframes lin{from{opacity:0}to{opacity:1}}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);background:#111;border:1px solid var(--a);color:var(--a);padding:10px 16px;border-radius:8px;z-index:90;font-size:14px;animation:lin .3s;white-space:nowrap}
+.news{background:#e9e1cc;color:#2a2116;border-radius:3px;padding:10px 12px;margin:10px 0;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;box-shadow:0 2px 8px rgba(0,0,0,.6);transform:rotate(-.4deg)}
+.news:nth-child(odd){transform:rotate(.5deg)}
+.news .nh{font-weight:900;font-size:16px;border-bottom:2px solid #2a2116;padding-bottom:4px;margin-bottom:6px;line-height:1.35}
+.news .nb{font-size:12px;line-height:1.6}
+.news .nd{font-size:10px;text-align:right;color:#6b5a40}
+.news svg{width:56px;height:68px}

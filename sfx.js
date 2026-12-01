@@ -64,6 +64,8 @@ const SFX = (() => {
     else if (an === 'cart') { for (let k = 0; k < 18; k++) noise(.03, .25, k * .05, 'bandpass', 2000 + Math.random() * 2000, 2000, 6); tone('sawtooth', 90, 140, .9, .05); }
     else if (an === 'splash') { tone('sawtooth', 70, 55, .7, .08); noise(.5, .25, .2, 'bandpass', 500, 200, 6); }
     else if (an === 'ball') { [0, .22, .4, .6, .75].forEach(t => tone('sine', 1800, 1200, .05, .25, t)); }
+    else if (an === 'manhole') { for (let k = 0; k < 3; k++) noise(.25, .3, .3 + k * .2, 'bandpass', 2500, 1800, 10); tone('sine', 900, 880, .4, .03, .5); }
+    else if (an === 'thunder') { noise(1, .35, 0, 'lowpass', 120, 80, 1, .4); }
     else if (an === 'kaden') { tone('sawtooth', 60, 60, 1.2, .1); tone('square', 120, 118, 1.2, .05); noise(1, .1, .3, 'highpass', 3000, 6000, 1, .2); }
   }
   function impact(an) {
@@ -78,6 +80,8 @@ const SFX = (() => {
       cart: () => { crunch(); for (let k = 0; k < 6; k++) noise(.05, .2, .2 + k * .07, 'bandpass', 3000, 3000, 6); },
       splash: () => { noise(1.2, .8, 0, 'lowpass', 3000, 300, 1, .01); tone('sine', 200, 60, .6, .4); for (let k = 0; k < 10; k++) tone('sine', 300 + Math.random() * 600, 800 + Math.random() * 900, .06, .08, .6 + k * .15); },
       ball: () => { tone('sine', 1600, 900, .06, .4); thud(.03, .7); },
+      manhole: () => { tone('sine', 1200, 200, 1.2, .12); thud(1.1, .7); noise(1.5, .15, 1.1, 'lowpass', 400, 100); },
+      thunder: () => { noise(.15, 1, 0, 'highpass', 1500); noise(2.5, .7, .05, 'lowpass', 600, 60, 1, .02); tone('sawtooth', 50, 30, 1.5, .25); },
       kaden: () => { for (let k = 0; k < 10; k++) noise(.05, .6, k * .06, 'highpass', 2000 + Math.random() * 4000); tone('sawtooth', 50, 40, .9, .3); },
     }[an] || (() => thud()))();
   }
