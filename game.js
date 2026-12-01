@@ -571,6 +571,21 @@ function detail() {
     if (C.set.ts) h += `<div class="dots small dim">　週: ${weekDots(k, dw, i).map(x => `<span>${x}</span>`).join('')} → 来週</div>`;
   }
   if (rows.length && rows[0].e.n <= 2) h += `<div class="small a">※ 根拠が${rows[0].e.n}日分しかない。たまたまかもしれない。</div>`;
+  // データごとの内訳：どのデータが、どの週に、どこと言っているか
+  const srcs = Object.keys(C.bought);
+  if (srcs.length) {
+    h += `<div class="small dim" style="margin-top:8px">データごとの内訳（この曜日・時刻）</div><div class="grid" style="grid-template-columns:96px repeat(4,1fr);gap:2px">
+    <div class="c lb"></div>${[1, 2, 3, 4].map(w => `<div class="c lb">${w}週目</div>`).join('')}`;
+    for (const sk of srcs) {
+      const g = C.bought[sk]; const obs = genObs(T, sk, g);
+      h += `<div class="c lb" style="justify-content:flex-start;font-size:10px">${g === 'lo' ? '安' : '<span class="g">高</span>'} ${SRC[sk].n}</div>`;
+      for (let w = 0; w < 4; w++) {
+        const d = w * 7 + dw; const hit = [...new Set(obs.filter(o => o.d === d && o.i === i).map(o => o.loc))];
+        h += hit.length ? `<div class="c" style="background:${placeCol(hit[0])}bb;color:#001408">${hit.map(k => PL[k].g).join('')}</div>` : `<div class="c" style="opacity:.5">·</div>`;
+      }
+    }
+    h += `</div><div class="small dim">データ同士で場所が食い違う週は、どれかが嘘か間違い。高級ほど信用できる。</div>`;
+  }
   h += `</div>`;
   $('#detail').innerHTML = h;
   document.querySelectorAll('[data-aim]').forEach(b => b.onclick = () => { C.pred = { dow: dw, i, place: b.dataset.aim, acc: 0 }; C.tab = 'go'; save(); renderJob(); });
