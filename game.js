@@ -292,7 +292,9 @@ function susUpdate(pulse) {
   if (pulse) { const b = $('#sus'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); if (navigator.vibrate) navigator.vibrate(30); }
 }
 function addSus(v) {
+  const before = S.sus;
   S.sus = clamp(S.sus + v, 0, 100); susUpdate(v > 0); save(); if (v > 0) SFX.alert();
+  for (const [th, line] of [[30, '警告。不審なデータアクセスを、検知しました。'], [60, 'アクセス元の、絞り込みを開始します。'], [85, '対象の特定まで、あと少しです。']]) if (before < th && S.sus >= th && S.sus < 100) { setTimeout(() => VOICE.say('ai', line), 350); break; }
   if (S.sus >= 100) { setTimeout(() => gameOver('怪しさが限界に達した。'), 500); return true; }
   return false;
 }
@@ -352,6 +354,7 @@ function hub() {
   <button class="btn a" id="hQuiet" ${S.cur ? 'disabled' : ''}>おとなしくする（怪しさ −25 ／ 生活費 −¥200）</button>
   <button class="btn" id="hSnd" style="border-color:#335">効果音：${SFX.on ? 'オン 🔊' : 'オフ 🔇'}</button>
   <button class="btn" id="hBgm" style="border-color:#335">BGM：${SFX.bgmOn ? 'オン 🎵' : 'オフ 🔇'}</button>
+  <button class="btn" id="hVoice" style="border-color:#335">ボイス：${VOICE.on ? 'オン 🗣' : 'オフ 🔇'}</button>
   <button class="btn" id="hHelp" style="border-color:#335">遊び方</button>
   <button class="btn" id="hTitle" style="border-color:#335">タイトルへ</button>`;
   if ($('#hNext')) $('#hNext').onclick = newContract;
@@ -361,6 +364,7 @@ function hub() {
   $('#hQuiet').onclick = () => { S.money = Math.max(0, S.money - 200); S.sus = Math.max(0, S.sus - 25); save(); susUpdate(); hub(); };
   $('#hSnd').onclick = () => { SFX.setOn(!SFX.on); hub(); };
   $('#hBgm').onclick = () => { SFX.setBgm(!SFX.bgmOn); hub(); };
+  $('#hVoice').onclick = () => { VOICE.setOn(!VOICE.on); hub(); };
   $('#hHelp').onclick = help;
   $('#hTitle').onclick = title;
   show('hub');
@@ -377,7 +381,7 @@ function help() {
 }
 function gameOver(why) {
   const best = Math.max(S.best || 0, S.pts); const succ = S.succ;
-  S = newSave(); S.best = best; save(); susUpdate(); SFX.ambient(false); SFX.arrest();
+  S = newSave(); S.best = best; save(); susUpdate(); SFX.ambient(false); SFX.arrest(); setTimeout(() => VOICE.say('ai', '対象を、確保しました。'), 900);
   $('#over').innerHTML = `<div class="big r glow">逮捕</div><div class="panel">${why}<br><br>ゴッシーの行動パターンは、すでに読まれていた。<br>取調室のモニターに、見覚えのあるグラフが映っている。</div>
   <div class="panel small">成功 ${succ}件 ／ 最高評価 ${best.toFixed(1)}</div><button class="btn" id="oRe">最初からやり直す</button>`;
   $('#oRe').onclick = hub; show('over');
@@ -405,6 +409,7 @@ function renderJob() {
   ({ job: tabJob, data: tabData, ana: tabAna, go: tabGo })[C.tab]();
 }
 function tabJob() {
+  if (!C.voiced) { C.voiced = 1; save(); setTimeout(() => { VOICE.say('client', `標的は、${T.name.replace(' ', '')}。${T.job}だ。${T.crime}。報酬は${T.reward}円。${T.kichou ? '自宅と、職場と、通勤路は護衛がついている。' : '自宅と、職場は護衛がついている。'}…頼んだぞ。`); }, 400); }
   $('#jc').innerHTML = `
   <div class="panel card">${silSVG(T.sil, '#ffb000')}<div>
     <div class="small dim">標的</div><div style="font-size:18px" class="a">${T.name}</div>
@@ -592,6 +597,8 @@ function result(plan) {
   const newly = TOOLS.filter(t => S.succ === t.need && plan.success && t.need > 0);
   for (const t of newly) html += `<div class="panel g">新しい道具「${t.n}」を解放：${t.d}</div>`;
   if (plan.success && S.succ === FINAL_AT) html += `<div class="panel r">追跡AIの予測精度が、急に上がりはじめた。<br>分析室から「最終章」へ進める。</div>`;
+  const gl = plan.success ? pick(rng(Date.now()), [['…処理、完了。', 'しょり、かんりょう'], ['誤差、ゼロ。', 'ごさ、ぜろ'], ['データは、嘘をつかない。', 'でーたは、うそをつかない']]) : pick(rng(Date.now()), [['…外れ値だったか。', 'はずれちだったか'], ['モデルを、見直す。', 'もでるを、みなおす']]);
+  html += `<div class="log">&gt; ゴッシー：${gl[0]}</div>`; setTimeout(() => VOICE.gossy(gl[1]), 700);
   S.cur = null; save();
   $('#result').innerHTML = html + `<button class="btn" id="rNext">分析室へ戻る</button>`;
   $('#rNext').onclick = hub;
@@ -691,7 +698,7 @@ const City = (() => {
   const IMPACT = .9;
   // 決着の動き：fly（はね飛ばされる）/ up（打ち上げ）/ squash（下敷き）/ thin（挟まれる）/ sink（沈む）/ char（感電）
   const REACT = { signal: 'fly', gate: 'up', fall: 'squash', tread: 'fly', drone: 'squash', door: 'thin', cart: 'fly', splash: 'sink', ball: 'fly', kaden: 'char' };
-  let lastTick = 0, BODY = null, PARTS = [], DROPS = [], crowded = false, AMB = null;
+  let lastTick = 0, newsSaid = false, BODY = null, PARTS = [], DROPS = [], crowded = false, AMB = null;
   function impact(q) {
     const an = plan.acc.an || 'fall', r = REACT[an], dir = an === 'tread' || an === 'cart' ? 1 : (Math.random() < .5 ? -1 : 1);
     const pr = () => (Math.random() - .5) * 3;
@@ -799,6 +806,7 @@ const City = (() => {
     ctx.fillStyle = '#d00'; ctx.fillRect(0, W - h, 46, h); ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('速報', 23, W - h / 2);
     ctx.save(); ctx.beginPath(); ctx.rect(48, W - h, W - 48, h); ctx.clip();
     const msg = `${DOW[plan.dow]}曜${plan.i + 6}時ごろ、${pname(plan.place)}で${plan.acc.n}。${T.job}の${T.name.split(' ')[0]}さん（${40 + (T.seed % 25)}）が死亡。警察は不幸な事故とみて調べている。`;
+    if (!newsSaid) { newsSaid = true; VOICE.say('news', `速報です。${DOW[plan.dow]}曜日の${plan.i + 6}時ごろ、${pname(plan.place)}で、${plan.acc.n}があり、${T.job}の、${T.name.split(' ')[0]}さん、${40 + (T.seed % 25)}歳が、死亡しました。警察は、不幸な事故とみて、調べています。`); }
     ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.fillText(msg, W - g * 70, W - h / 2);
     ctx.restore(); ctx.textAlign = 'center';
   }
@@ -839,12 +847,12 @@ const City = (() => {
     raf = requestAnimationFrame(loop);
   }
   function start(p, cb) {
-    SFX.ambient(true); lastTick = 0;
+    SFX.ambient(true); lastTick = 0; newsSaid = false;
     plan = p; onEnd = cb; done = false; fxT = null; fxQ = null; BODY = null; PARTS = []; DROPS = []; crowded = false; AMB = null; fast = false; t = 6;
     show('city');
     $('#cInfo').innerHTML = `仕掛け：${plan.acc.fx} ${plan.acc.n} ＠ ${pname(plan.place)} ／ ${plan.i + 6}時台<br><span class="small dim">自信度 ${Math.round(plan.conf * 100)}%。何も知らない街を見守る。</span>`;
     $('#cEnd').style.display = 'none'; $('#cSkip').style.display = 'block';
-    $('#cEnd').onclick = () => { cancelAnimationFrame(raf); SFX.ambient(false); if (plan.success) gossyLaugh(onEnd); else onEnd(); };
+    $('#cEnd').onclick = () => { cancelAnimationFrame(raf); SFX.ambient(false); VOICE.stop(); if (plan.success) gossyLaugh(onEnd); else onEnd(); };
     $('#cSkip').onclick = () => { fast = true; };
     cv = $('#cv'); W = Math.min(cv.parentElement.clientWidth || 360, 460); const dpr = window.devicePixelRatio || 1;
     cv.width = W * dpr; cv.height = W * dpr; cv.style.height = W + 'px'; ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -875,7 +883,7 @@ function gossyLaugh(cb) {
   const close = () => { if (closed) return; closed = true; cancelAnimationFrame(raf); ov.classList.add('out'); setTimeout(() => { ov.remove(); cb(); }, 450); };
   ov.onclick = () => { if ((performance.now() - t0) / 1000 > 1.5) close(); };
   if (navigator.vibrate) setTimeout(() => navigator.vibrate([40, 60, 40, 60, 40, 60, 90]), 2000);
-  SFX.laugh(); let typed = 0;
+  SFX.laugh(); let typed = 0, said = false;
   function fr(now) {
     const t = (now - t0) / 1000;
     const e = v => v * v * (3 - 2 * v);
@@ -893,6 +901,7 @@ function gossyLaugh(cb) {
       ${Math.random() < .12 ? `<rect y="${Math.random() * 512}" width="512" height="${2 + Math.random() * 8}" fill="#39ff7a" opacity=".18"/>` : ''}`;
     let txt = ''; for (const [at, l] of lines) if (t > at) { const n = Math.min(l.length, Math.floor((t - at) * 14)); txt += `<div>${l.slice(0, n)}</div>`; }
     const nTyped = txt.length; if (nTyped > typed) { typed = nTyped; SFX.type(); }
+    if (t > 3.3 && !said) { said = true; VOICE.gossy('よそくどおりだ', { pitch: 78, step: .1 }); }
     lt.innerHTML = txt;
     lh.textContent = t > 4 ? 'タップで続ける' : '';
     if (t > 7.5) return close();
@@ -904,7 +913,7 @@ function gossyLaugh(cb) {
 /* ================= 最終章 ================= */
 function startFinal() {
   S.final = { night: 0, hist: [], caught: 0, decoy: 2, useDecoy: false, last: null };
-  save();
+  save(); setTimeout(() => VOICE.say('ai', '対象、ゴッシー。行動予測を、開始します。'), 300);
   modal(`<h3 class="r">最終章：予測される側</h3><div class="small">追跡AIは、ゴッシーの買ったデータ、アクセスした時刻、帰った時刻をすべて数えていた。<br><br>これから7晩、毎晩どこかに身を隠す。AIは過去の選び方からあなたの次の行動を予測し、そこへ捜査員を送る。<br><br>・同じ場所ばかり選ぶと「最頻」で読まれる<br>・わざと順番に変えると「並び」で読まれる<br>・「囮データ」を流すと、その晩のAIの予測は狂う（2回まで）<br><br>3回包囲されたら終わり。7晩逃げ切れば、街から消えられる。</div>`, [['始める', finalScreen, 'r']]);
 }
 function aiPreds(hist) {
@@ -960,12 +969,14 @@ function night(choice) {
   if (caught) F.caught++;
   F.last = `${F.night}晩目：あなたは${HIDE[choice]}へ。AIは ${ai.spots.map((s, k) => `${HIDE[s]}（${ai.strat[k]}）`).join('、')} を張った。${note}<br>${caught ? '<b class="r">包囲された。かろうじて裏口から逃げた。</b>' : '<b class="g">捜査員は空振りした。</b>'}`;
   save(); caught ? (SFX.alert(), SFX.siren('police', 2.5)) : SFX.chime();
+  VOICE.say('ai', caught ? '対象を、包囲。…逃走を確認。' : '対象、発見できず。予測モデルを、更新します。');
   if (F.caught >= 3) { S.final = null; save(); return gameOver('追跡AIに3回包囲された。'); }
   if (F.night >= 7) return ending();
   finalScreen();
 }
 function ending() {
   S.final = null; S.cleared = true; S.sus = 0; save(); susUpdate();
+  VOICE.say('ai', '対象の行動パターン、検出できません。…予測、不能。'); setTimeout(() => VOICE.gossy('さようなら'), 4200);
   $('#result').innerHTML = `<div class="big g glow">逃げ切った</div><div class="panel">7日目の朝、追跡AIの予測欄は空白になった。<br><br>データの上では、ゴッシーはどこにもいない。<br>平均にも、外れ値にも、もう入っていない。<br><br>明るい街では、今日も人と車が何も知らずに動いている。<br>その中のどれか一つが、ゴッシーかもしれない。</div>
   <div class="panel small dim">― END ―<br>依頼はこのまま続けられる。</div><button class="btn" id="eB">分析室へ</button>`;
   $('#eB').onclick = hub; show('result');
@@ -980,5 +991,6 @@ window.addEventListener('DOMContentLoaded', () => {
   title();
 });
 function intro() {
+  setTimeout(() => VOICE.gossy('ゴッシー、きどう。てはよごさない。じこを、おいておくだけだ'), 300);
   modal(`<div class="log">&gt; ゴッシー、起動。\n&gt; 職業：暗殺エンジニア。\n&gt; 武器：データ。\n&gt; 手は汚さない。標的が「いつ・どこに」いるかを当て、\n&gt; そこに事故を置いておくだけだ。\n&gt; \n&gt; ただし、データに触れるたびに追跡AIが首をかしげる。</div>`, [['依頼を待つ', () => { hub(); help(); }]]);
 }

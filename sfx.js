@@ -188,5 +188,24 @@ const SFX = (() => {
   function setBgm(v) { bon = v; localStorage.setItem('gossy-bgm', v ? 'on' : 'off'); bgmApply(); }
   ['pointerdown', 'touchstart', 'keydown'].forEach(e => window.addEventListener(e, () => setTimeout(bgmApply, 0), { passive: true }));
   document.addEventListener('visibilitychange', () => { if (bus) bus.gain.value = document.hidden ? 0 : 1.3; });
-  return { bgm, bgmCut, setBgm, get bgmOn() { return bon; }, click, buy, cancel, alert, type, success, fail, arrest, chime, ambient, tick, prelude, impact, bodyHit, crowd, siren, cricket, laugh, setOn, get on() { return on; } };
+  // ===== ゴッシーのモゴモゴ声（かなの母音に合わせて鳴らす） =====
+  const VOW = { a: [800, 1250], i: [320, 2250], u: [360, 1350], e: [520, 1850], o: [520, 900], n: [300, 1000] };
+  const KANA = 'あかさたなはまやらわがざだばぱぁゃアカサタナハマヤラワガザダバパァャ|いきしちにひみりぎじぢびぴぃイキシチニヒミリギジヂビピィ|うくすつぬふむゆるぐずづぶぷぅゅっウクスツヌフムユルグズヅブプゥュッ|えけせてねへめれげぜでべぺぇエケセテネヘメレゲゼデベペェ|おこそとのほもよろをごぞどぼぽぉょオコソトノホモヨロヲゴゾドボポォョ|んン'.split('|');
+  const vowelOf = ch => { const k = 'aiueon'; for (let i = 0; i < KANA.length; i++) if (KANA[i].includes(ch)) return k[i]; return 'aiueo'[ch.charCodeAt(0) % 5]; };
+  function babble(text, o = {}) {
+    if (!ac || !o.force && !voiceOn()) return 0;
+    const base = o.pitch || 92, step = o.step || .075; let t = T(.02), n = 0;
+    for (const ch of text) {
+      if (/[\s、。…！？!?・「」（）()>]/.test(ch)) { t += ch === '…' || ch === '。' ? step * 3 : step * 1.5; continue; }
+      if (ch === 'ー') { t += step * .8; continue; }
+      const v = vowelOf(ch), [f1, f2] = VOW[v], f0 = base * (1 + (Math.random() - .5) * .12 - (n % 7 === 6 ? .08 : 0)), d = step * (.8 + Math.random() * .4);
+      const src = ac.createOscillator(); src.type = 'sawtooth'; src.frequency.setValueAtTime(f0 * 1.05, t); src.frequency.exponentialRampToValueAtTime(f0 * .92, t + d);
+      const g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(o.vol || .22, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      for (const [f, q, a] of [[f1, 6, 1], [f2, 9, .55]]) { const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; const ga = ac.createGain(); ga.gain.value = a; src.connect(bp); bp.connect(ga); ga.connect(g); }
+      g.connect(ac.destination); src.start(t); src.stop(t + d + .02); t += step; n++;
+    }
+    return t - T();
+  }
+  const voiceOn = () => localStorage.getItem('gossy-voice') !== 'off';
+  return { babble, bgm, bgmCut, setBgm, get bgmOn() { return bon; }, click, buy, cancel, alert, type, success, fail, arrest, chime, ambient, tick, prelude, impact, bodyHit, crowd, siren, cricket, laugh, setOn, get on() { return on; } };
 })();
