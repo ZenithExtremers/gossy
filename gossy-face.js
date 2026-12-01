@@ -1,7 +1,8 @@
 // ゴッシー（架空の人物）の似顔絵パーツ
 // 架空の人物ゴッシーの似顔絵（SVGパーツ）
 function face(o={}){
-const g=o.glow||'#39ff7a';
+const g=o.glow||'#39ff7a', sm=o.smile||0, sq=o.squint||0;
+const eh=1-sq*.75, br=sq*8;
 return `
 <g>
 <!-- 首・シャツ -->
@@ -19,22 +20,27 @@ return `
 <path d="M222 306 Q256 296 290 306 Q256 314 222 306Z" fill="#6d5a4c" opacity=".3"/>
 <!-- 髪（短めでぼさっと） -->
 <path d="M140 222 Q128 120 196 92 Q256 66 318 90 Q384 116 372 222 Q366 180 350 160 Q344 186 330 170 Q312 150 300 160 Q284 140 266 158 Q248 138 232 156 Q214 140 200 160 Q186 150 176 172 Q160 162 156 186 Q146 196 140 222Z" fill="#17181a"/>
-<path d="M150 150 Q150 96 200 86 Q190 70 220 74 Q236 58 262 68 Q290 58 304 76 Q340 74 344 98 Q372 110 368 150 Q330 120 256 116 Q190 118 150 150Z" fill="#17181a"/>
-<!-- 眉 -->
-<path d="M180 212 Q206 198 236 208" stroke="#202020" stroke-width="10" fill="none" stroke-linecap="round"/>
-<path d="M276 206 Q306 194 334 206" stroke="#202020" stroke-width="10" fill="none" stroke-linecap="round"/>
-<!-- 目（細めて見下ろす） -->
-<path d="M188 240 Q210 226 234 238 Q212 248 188 240Z" fill="#fff"/><circle cx="213" cy="238" r="7" fill="#1a1a1a"/>
-<path d="M186 236 Q210 222 236 236" stroke="#2a1d16" stroke-width="5" fill="none"/>
-<path d="M278 236 Q302 224 326 238 Q302 248 278 236Z" fill="#fff"/><circle cx="302" cy="236" r="7" fill="#1a1a1a"/>
-<path d="M276 234 Q302 220 328 234" stroke="#2a1d16" stroke-width="5" fill="none"/>
-<path d="M190 250 Q210 258 232 250 M280 248 Q302 256 324 248" stroke="#b07c58" stroke-width="3" fill="none"/>
+<path d="M150 150 Q150 96 200 86 Q190 70 220 74 Q236 58 262 68 Q290 58 304 76 Q340 74 344 98 Q372 110 36<!-- 眉（目を細めると内側が下がる） -->
+<path d="M180 ${212-sm*2} Q206 ${198+br*.3} 236 ${208+br}" stroke="#202020" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M276 ${206+br} Q306 ${194+br*.3} 334 ${206-sm*2}" stroke="#202020" stroke-width="10" fill="none" stroke-linecap="round"/>
+<!-- 目 -->
+<path d="M188 240 Q210 ${240-14*eh} 234 238 Q212 ${240+8*eh} 188 240Z" fill="#fff"/><circle cx="213" cy="${239-2*sq}" r="${7-2*sq}" fill="#1a1a1a"/>
+<path d="M186 236 Q210 ${236-14*eh} 236 236" stroke="#2a1d16" stroke-width="${5+sq*2}" fill="none"/>
+<path d="M278 236 Q302 ${238-14*eh} 326 238 Q302 ${238+8*eh} 278 236Z" fill="#fff"/><circle cx="302" cy="${237-2*sq}" r="${7-2*sq}" fill="#1a1a1a"/>
+<path d="M276 234 Q302 ${234-14*eh} 328 234" stroke="#2a1d16" stroke-width="${5+sq*2}" fill="none"/>
+<path d="M190 ${250-sm*3} Q210 ${258-sm*2} 232 ${250-sm*3} M280 ${248-sm*3} Q302 ${256-sm*2} 324 ${248-sm*3}" stroke="#b07c58" stroke-width="${3+sm*2}" fill="none"/>
+<!-- 目の下の影 -->
+<path d="M188 ${252} Q212 ${262+sq*4} 236 ${252} M276 ${250} Q302 ${260+sq*4} 326 ${250}" stroke="#5a3a2a" stroke-width="4" opacity="${sq*.5}" fill="none"/>
+<!-- 頬（笑うと上がる） -->
+<ellipse cx="196" cy="${300-sm*10}" rx="26" ry="16" fill="#d9a07a" opacity="${sm*.6}"/><ellipse cx="318" cy="${298-sm*10}" rx="26" ry="16" fill="#d9a07a" opacity="${sm*.6}"/>
 <!-- 鼻 -->
 <path d="M256 244 Q252 276 240 290 Q256 302 274 290 Q262 276 260 244" fill="#d39c72"/>
 <path d="M238 290 Q244 298 252 294 M262 294 Q270 298 276 290" stroke="#8a5a3c" stroke-width="3" fill="none"/>
-<!-- 口（片側だけ上がるうすい笑み） -->
-<path d="M224 326 Q256 334 296 318" stroke="#7a4a36" stroke-width="5" fill="none" stroke-linecap="round"/>
-<path d="M226 330 Q256 344 292 326" stroke="#c48a68" stroke-width="3" fill="none"/>
+<!-- 口（笑みが広がり、歯がのぞく） -->
+${sm>.45?`<path d="M${224-sm*14} ${326-sm*14} Q256 ${328-sm*4} ${296+sm*12} ${318-sm*18} Q258 ${334+sm*28} ${224-sm*14} ${326-sm*14}Z" fill="#3a1410"/>
+<path d="M${226-sm*12} ${326-sm*13} Q256 ${329-sm*4} ${294+sm*11} ${318-sm*17} Q258 ${334+sm*18} ${226-sm*12} ${326-sm*13}Z" fill="#f4efe2"/>`:''}
+<path d="M${224-sm*14} ${326-sm*14} Q256 ${332-sm*4} ${296+sm*12} ${318-sm*18}" stroke="#7a4a36" stroke-width="5" fill="none" stroke-linecap="round"/>
+4 292 326" stroke="#c48a68" stroke-width="3" fill="none"/>
 </g>`;}
 function hands(){return `
 <g fill="#e3ad84" stroke="#8a5a3c" stroke-width="3">
