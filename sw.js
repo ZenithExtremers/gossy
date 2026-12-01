@@ -1,5 +1,5 @@
 // 毎回サーバーに新しい版を確かめる（ネット優先、つながらない時だけキャッシュ）
-const VERSION = 'gossy-v9';
+const VERSION = 'gossy-v10';
 self.addEventListener('install', e => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));

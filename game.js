@@ -70,7 +70,7 @@ const SRC = {
 const TOOLS = [
   { id: 'outlier', n: '外れ値を除く', need: 0, sus: 1, d: 'ありえない「飛び」と、精度の低いデータとの食い違いを捨てる。1時間に1つの答えだけを残す' },
   { id: 'corr', n: '相関', need: 2, sus: 2, d: '「運動中」が、ほかのデータでどの場所と重なるかを調べ、重なりが強ければその場所とみなす' },
-  { id: 'ts', n: '時系列', need: 4, sus: 2, d: '週ごとの並びを見る。隔週のくり返しを見つけたら、来週と同じ並びの週だけで数える' },
+  { id: 'ts', n: '時系列', need: 4, sus: 2, d: '週ごとの並びを見る。隔週のくり返しを見つけたら来週と同じ並びの週だけで、最近になって生活が変わっていたら最近の2週だけで数える' },
   { id: 'cluster', n: 'クラスタ', need: 6, sus: 2, d: '動き方が似ている曜日をグループにまとめ、まとめて数える（件数が増えて自信度が上がる）' },
   { id: 'anom', n: '異常検知', need: 8, sus: 2, d: 'いつもと大きく違う日（出張・寝込みなど）を見つけて、集計から外す' },
 ];
@@ -86,6 +86,8 @@ const OBS = {};
 function newSave() { return { money: 1500, sus: 0, succ: 0, fail: 0, pts: 0, no: 0, cur: null, final: null, cleared: false, best: 0, story: {} }; }
 function save() { try { localStorage.setItem('gossy-save', JSON.stringify(S)); } catch (e) { } }
 function load() { try { S = JSON.parse(localStorage.getItem('gossy-save')); } catch (e) { S = null; } if (!S) S = newSave(); }
+const dCost = (s, g) => Math.round(SRC[s][g].cost * (S.hard ? 1.5 : 1) / 10) * 10;
+const dSus = (s, g) => Math.round(SRC[s][g].sus * (S.hard ? 1.5 : 1));
 const unlocked = id => S.succ >= TOOLS.find(t => t.id === id).need;
 
 /* ================= 標的の自動生成 ================= */
@@ -101,30 +103,39 @@ function baseDay(T, dow, sh = 0) {
 }
 function genWeek(T, w, r) {
   const days = [...Array(7)].map((_, d) => baseDay(T, d, !T.kichou && r() < .4 ? (r() < .5 ? -1 : 1) : 0));
-  const p = T.kichou ? 0.95 : 0.66;
+  const p = T.kichou ? 0.95 : T.boss ? 0.85 : 0.66;
   for (const h of T.habits) for (const dw of h.dows) {
     if (h.period === 2 && w % 2 !== h.parity) continue;
     if (r() > p) continue;
     let dd = dw, hh = h.hour;
-    if (!T.kichou) { if (r() < .25) dd = (dw + (r() < .5 ? 6 : 1)) % 7; if (r() < .35) hh += r() < .5 ? -1 : 1; }
+    if (!T.kichou) { if (r() < (T.boss ? .1 : .25)) dd = (dw + (r() < .5 ? 6 : 1)) % 7; if (r() < (T.boss ? .2 : .35)) hh += r() < .5 ? -1 : 1; }
     for (let k = 0; k < h.len; k++) { const i = hh - 6 + k; if (i >= 0 && i < HN) days[dd][i] = h.place; }
   }
   return days;
 }
-function genTarget(seed, no) {
+const BOSSES = [
+  { j: '裏社会の会長', c: '町の半分の借金を一人で握っている' },
+  { j: '地下銀行の頭取', c: '消えた年金を三十年かけて洗った' },
+  { j: '密輸王', c: '港ひとつを丸ごと自分の倉庫にした' },
+  { j: '影の財務大臣', c: '予算書の数字を、毎年少しずつずらした' },
+  { j: '詐欺帝国の総帥', c: '詐欺の手口を全国にフランチャイズした' },
+];
+const TITLES = [[1, '大物食い'], [3, '影を読む者'], [5, '裏社会の悪夢']];
+function genTarget(seed, no, boss) {
   const r = rng(seed);
-  const T = { seed, no };
+  const T = { seed, no, boss: !!boss };
+  if (boss) no = Math.max(no, 12);
   T.name = pick(r, SEI) + ' ' + pick(r, MEI);
-  const jb = pick(r, JOBS); T.job = jb.j; T.crime = jb.c;
+  const jb = pick(r, boss ? BOSSES : JOBS); T.job = jb.j; T.crime = jb.c;
   T.hobby = pick(r, HOBBIES);
-  const d = clamp(no / 10, 0, 1);
-  T.kichou = r() > 0.12 + d * 0.5;
+  const d = clamp(no / 10 + (S && S.hard ? .5 : 0), 0, 1);
+  T.kichou = boss ? false : r() > 0.12 + d * 0.5;
   T.noise = r() < 0.2 + d * 0.5 ? (r() < d * 0.6 ? 2 : 1) : 0;
   T.work = r() < 0.7 ? [0, 1, 2, 3, 4] : [1, 2, 3, 4, 5];
   T.off = [0, 1, 2, 3, 4, 5, 6].filter(x => !T.work.includes(x));
   T.C = 7 + (r() < .5 ? 1 : 0); T.E = 17 + Math.floor(r() * 3);
   T.sil = { hat: r() < .35, glasses: r() < .5, w: 0.85 + r() * 0.35, hair: r() < .5 };
-  const nH = 3 + (no >= 2 ? 1 : 0) + (no >= 6 ? 1 : 0);
+  const nH = boss ? 6 : 3 + (no >= 2 ? 1 : 0) + (no >= 6 ? 1 : 0);
   const types = shuffle(r, ['gym', 'lunch', 'drink', 'hospital', 'hobby', 'super', 'park']).slice(0, nH);
   const eve = new Set();
   const freeWork = () => shuffle(r, T.work.filter(x => !eve.has(x)));
@@ -152,7 +163,17 @@ function genTarget(seed, no) {
     if (h) { h.period = h.period || 1; T.habits.push(h); }
   }
   T.hist = [];
-  for (let w = 0; w < 4; w++) T.hist.push(...genWeek(T, w, r));
+  for (let w = 0; w < 4; w++) {
+    // 大物は3週目から生活を変える（習慣のうち2つの曜日と時刻がずれる）
+    if (boss && w === 2) { T.habitsOld = T.habits.map(h => ({ ...h })); shuffle(r, T.habits.filter(h => h.dows.length)).slice(0, 4).forEach(h => { const pool = h.place === 'hobby' || h.place === 'park' || h.hour === 10 && h.place === 'gym' ? T.off : T.work; h.dows = h.dows.map(x => { const c = pool.filter(y => y !== x && !h.dows.includes(y)); return c.length ? pick(r, c) : x; }); if (h.hour >= 18) h.hour = Math.min(21, h.hour + 1); }); }
+    T.hist.push(...genWeek(T, w, r));
+  }
+  // 大物は影武者を使う：本人は家にいる時間に、影武者が店で本人のカードを使い、SNSに投稿する
+  if (boss) {
+    const eves = new Set(T.habits.filter(h => h.hour >= T.E).flatMap(h => h.dows));
+    const dws = shuffle(r, T.work.filter(x => !eves.has(x))).concat(shuffle(r, T.work)).filter((x, k, a) => a.indexOf(x) === k).slice(0, 2);
+    T.decoy = { dows: dws, i: Math.min(HN - 3, T.E + 2 - 6), place: pick(r, ['izakaya', 'gym', 'super', 'hobby']), len: 3 };
+  }
   T.anom = [];
   const nA = no < 3 ? 0 : no < 7 ? (r() < .5 ? 1 : 0) : (r() < .6 ? 2 : 1);
   for (let k = 0; k < nA; k++) {
@@ -162,9 +183,9 @@ function genTarget(seed, no) {
     if (type === 'sick') T.hist[dd].sick = true;
   }
   T.next = genWeek(T, 4, r);
-  T.banned = T.kichou ? ['home', 'office', 'cross', 'station'] : ['home', 'office'];
-  T.reward = 1800 + no * 250 + (T.kichou ? 0 : 700) + T.noise * 400;
-  T.budget = 1500 + Math.min(no, 10) * 80;
+  T.banned = T.kichou || boss ? ['home', 'office', 'cross', 'station'] : ['home', 'office'];
+  T.reward = (1800 + no * 250 + (T.kichou ? 0 : 700) + T.noise * 400) * (boss ? 3 : 1);
+  T.budget = Math.round((boss ? 2600 : 1500 + Math.min(no, 10) * 80) * (S && S.hard ? .85 : 1) / 10) * 10;
   return T;
 }
 const pname = k => k === 'hobby' && T ? T.hobby.n : PL[k].n;
@@ -181,9 +202,10 @@ function genObs(T, src, grade) {
   const other = loc => { let x; do { x = pick(r, REAL); } while (x === loc); return x; };
   for (let d = 0; d < 28; d++) {
     const day = T.hist[d];
+    const dec = T.decoy && T.decoy.dows.includes(d % 7) && T.hist[d][T.decoy.i] === 'home' ? T.decoy : null;
     const runs = []; for (let i = 0; i < HN; i++) { if (i && day[i] === day[i - 1]) runs[runs.length - 1].len++; else runs.push({ s: i, len: 1, p: day[i] }); }
     if (src === 'gps') {
-      for (let i = 0; i < HN; i++) { if (r() < miss) continue; let loc = day[i]; if (loc !== 'away' && r() < err) loc = other(loc); push(d, i, loc); }
+      for (let i = 0; i < HN; i++) { if (r() < miss) continue; let loc = day[i]; if (loc !== 'away' && r() < err) loc = other(loc); if (dec && grade === 'lo' && i >= dec.i && i < dec.i + dec.len && day[i] === 'home' && r() < .9) loc = dec.place; push(d, i, loc); }
     } else if (src === 'shop') {
       for (const u of runs) {
         if (!['cafe', 'izakaya', 'super', 'gym', 'hospital', 'hobby', 'station'].includes(u.p)) continue;
@@ -211,6 +233,11 @@ function genObs(T, src, grade) {
         push(d, i, r() < err ? other(u.p) : u.p);
       }
     }
+  }
+  if (T.decoy) for (let d = 0; d < 28; d++) {
+    const dec = T.decoy; if (!dec.dows.includes(d % 7) || T.hist[d][dec.i] !== 'home') continue;
+    if (src === 'shop' && r() < .9) push(d, dec.i + Math.floor(r() * dec.len), dec.place);
+    if (src === 'sns' && r() < .7) push(d, dec.i + Math.floor(r() * dec.len), dec.place);
   }
   OBS[key] = out; return out;
 }
@@ -277,9 +304,10 @@ function countKN(loc, dows, weeks, i) {
 function est(loc, dow, i) {
   const dows = C.set.cluster ? A.groupOf[dow] : [dow];
   let weeks = [0, 1, 2, 3], parity = false;
-  if (C.set.ts) { const a = countKN(loc, dows, [0, 2], i), b = countKN(loc, dows, [1, 3], i); if (a.n && b.n && Math.abs(a.k / a.n - b.k / b.n) >= .5) { weeks = [0, 2]; parity = true; } }
+  let drift = false;
+  if (C.set.ts) { const a = countKN(loc, dows, [0, 2], i), b = countKN(loc, dows, [1, 3], i); if (a.n && b.n && Math.abs(a.k / a.n - b.k / b.n) >= .5) { weeks = [0, 2]; parity = true; } else { const e = countKN(loc, dows, [0, 1], i), l = countKN(loc, dows, [2, 3], i); if (e.n && l.n && Math.abs(e.k / e.n - l.k / l.n) >= .5) { weeks = [2, 3]; drift = true; } } }
   const { k, n } = countKN(loc, dows, weeks, i);
-  return { k, n, p: (k + 1) / (n + 2), parity, dows };
+  return { k, n, p: (k + 1) / (n + 2), parity, drift, dows };
 }
 function weekDots(loc, dow, i) {
   return [0, 1, 2, 3].map(w => { const d = w * 7 + dow; const s = A.res.get(d * HN + i); if (!s || (C.set.anom && A.anomDays.has(d))) return '·'; return s.has(loc) ? '●' : '○'; });
@@ -337,21 +365,25 @@ function hub() {
   let story = '';
   if (S.succ >= 7 && !S.cleared) story = `<div class="panel small a">> 警告：追跡AIのログに「G」で始まる行が増えている。<br>> 誰かが、こちらの曜日と時間を数えている。</div>`;
   $('#hub').innerHTML = `
-  <div class="row" style="align-items:center"><h2 class="glow" style="flex:1">&gt; 分析室</h2><div style="flex:none;width:64px;border-radius:10px;overflow:hidden;border:1px solid #1d7a42">${gossyArt().replace('max-width:340px','display:block')}</div></div>
+  <div class="row" style="align-items:center"><h2 class="glow" style="flex:1">&gt; 分析室${S.hard ? ' <span class="r">HARD</span>' : ''}</h2><div style="flex:none;width:64px;border-radius:10px;overflow:hidden;border:1px solid #1d7a42">${gossyArt().replace('max-width:340px','display:block')}</div></div>
   <div class="panel">
     <div class="kv"><span>ランク</span><b class="a">${rankOf(S.pts)}</b></div>
     <div class="kv"><span>所持金</span><b>${yen(S.money)}</b></div>
     <div class="kv"><span>成功 / 失敗</span><b>${S.succ} / ${S.fail}</b></div>
     <div class="kv"><span>評価ポイント</span><b>${S.pts.toFixed(1)}</b></div>
+    ${(S.titles || []).length ? `<div class="kv"><span>称号</span><b class="a small">${S.titles.join('・')}</b></div>` : ''}
+    ${S.bossWins ? `<div class="kv"><span>仕留めた大物</span><b>${S.bossWins}人</b></div>` : ''}
     <div style="margin-top:8px">怪しさ ${Math.round(S.sus)}%</div><div class="meter"><i style="width:${S.sus}%"></i></div>
     ${nextTool ? `<div class="small dim" style="margin-top:6px">次の道具「${nextTool.n}」まで あと${nextTool.need - S.succ}件の成功</div>` : ''}
   </div>
   ${story}
   ${S.cur ? `<button class="btn a" id="hResume">依頼のつづき</button>` : `<button class="btn" id="hNext">次の依頼を受ける</button>`}
+  ${S.cleared && !S.cur ? `<button class="btn a" id="hBoss">大物の依頼（報酬・評価3倍）</button>` : ''}
+  ${S.cleared && !S.hard && !S.cur ? `<button class="btn r" id="hHard">二周目（ハード）を始める</button>` : ''}
   ${canFinal ? `<button class="btn r" id="hFinal">最終章：予測される側</button>` : ''}
   ${S.final ? `<button class="btn r" id="hFinal2">最終章のつづき</button>` : ''}
   ${S.cleared ? `<div class="small dim">※ エンディング後。依頼はいくらでも続けられる。</div>` : ''}
-  <button class="btn a" id="hQuiet" ${S.cur ? 'disabled' : ''}>おとなしくする（怪しさ −25 ／ 生活費 −¥200）</button>
+  <button class="btn a" id="hQuiet" ${S.cur ? 'disabled' : ''}>おとなしくする（怪しさ −${S.hard ? 15 : 25} ／ 生活費 −¥200）</button>
   <button class="btn" id="hSnd" style="border-color:#335">効果音：${SFX.on ? 'オン 🔊' : 'オフ 🔇'}</button>
   <button class="btn" id="hBgm" style="border-color:#335">BGM：${SFX.bgmOn ? 'オン 🎵' : 'オフ 🔇'}</button>
   <button class="btn" id="hVoice" style="border-color:#335">ボイス：${VOICE.on ? 'オン 🗣' : 'オフ 🔇'}</button>
@@ -360,8 +392,10 @@ function hub() {
   if ($('#hNext')) $('#hNext').onclick = newContract;
   if ($('#hResume')) $('#hResume').onclick = () => openContract();
   if ($('#hFinal')) $('#hFinal').onclick = startFinal;
+  if ($('#hBoss')) $('#hBoss').onclick = () => newContract(true);
+  if ($('#hHard')) $('#hHard').onclick = () => modal(`<h3 class="r">二周目（ハード）</h3><div class="small">成功数・所持金・ランクを0に戻して、最初からやり直す。称号は残る。<br><br>・データの値段と怪しさの上がり方が1.5倍<br>・道具を使ったときの怪しさが2倍<br>・依頼の合間に怪しさが自然には下がらない／おとなしくしても−15まで<br>・調査予算が少なめ、最初から気まぐれな標的が多い<br>・最終章の追跡AIは、張り込む場所が多い<br>・評価は1.5倍</div>`, [['やめる', null], ['始める', () => { const keep = { best: Math.max(S.best || 0, S.pts), titles: S.titles || [] }; S = newSave(); S.hard = true; S.best = keep.best; S.titles = keep.titles; save(); susUpdate(); hub(); }, 'r']]);
   if ($('#hFinal2')) $('#hFinal2').onclick = finalScreen;
-  $('#hQuiet').onclick = () => { S.money = Math.max(0, S.money - 200); S.sus = Math.max(0, S.sus - 25); save(); susUpdate(); hub(); };
+  $('#hQuiet').onclick = () => { S.money = Math.max(0, S.money - 200); S.sus = Math.max(0, S.sus - (S.hard ? 15 : 25)); save(); susUpdate(); hub(); };
   $('#hSnd').onclick = () => { SFX.setOn(!SFX.on); hub(); };
   $('#hBgm').onclick = () => { SFX.setBgm(!SFX.bgmOn); hub(); };
   $('#hVoice').onclick = () => { VOICE.setOn(!VOICE.on); hub(); };
@@ -381,22 +415,22 @@ function help() {
 }
 function gameOver(why) {
   const best = Math.max(S.best || 0, S.pts); const succ = S.succ;
-  S = newSave(); S.best = best; save(); susUpdate(); SFX.ambient(false); SFX.arrest(); setTimeout(() => VOICE.say('ai', '対象を、確保しました。'), 900);
+  const titles = S.titles || [], hard = S.hard; S = newSave(); S.best = best; S.titles = titles; S.hard = hard; save(); susUpdate(); SFX.ambient(false); SFX.arrest(); setTimeout(() => VOICE.say('ai', '対象を、確保しました。'), 900);
   $('#over').innerHTML = `<div class="big r glow">逮捕</div><div class="panel">${why}<br><br>ゴッシーの行動パターンは、すでに読まれていた。<br>取調室のモニターに、見覚えのあるグラフが映っている。</div>
   <div class="panel small">成功 ${succ}件 ／ 最高評価 ${best.toFixed(1)}</div><button class="btn" id="oRe">最初からやり直す</button>`;
   $('#oRe').onclick = hub; show('over');
 }
 
 /* ================= 依頼 ================= */
-function newContract() {
-  S.no++; addSus(-5);
+function newContract(boss) {
+  S.no++; addSus(S.hard ? 0 : -5);
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-  S.cur = { seed, no: S.no, spent: 0, bought: {}, used: {}, set: { outlier: false, corr: false, ts: false, cluster: false, anom: false }, tab: 'job', view: 'heat', place: 'all', sel: null, pred: null };
+  S.cur = { seed, no: S.no, boss: !!boss, spent: 0, bought: {}, used: {}, set: { outlier: false, corr: false, ts: false, cluster: false, anom: false }, tab: 'job', view: 'heat', place: 'all', sel: null, pred: null };
   save(); openContract();
 }
 function openContract() {
   C = S.cur; for (const k in OBS) delete OBS[k];
-  T = genTarget(C.seed, C.no); analyze();
+  T = genTarget(C.seed, C.no, C.boss); analyze();
   show('job'); renderJob();
 }
 function renderJob() {
@@ -409,7 +443,7 @@ function renderJob() {
   ({ job: tabJob, data: tabData, ana: tabAna, go: tabGo })[C.tab]();
 }
 function tabJob() {
-  if (!C.voiced) { C.voiced = 1; save(); setTimeout(() => { VOICE.say('client', `標的は、${T.name.replace(' ', '')}。${T.job}だ。${T.crime}。報酬は${T.reward}円。${T.kichou ? '自宅と、職場と、通勤路は護衛がついている。' : '自宅と、職場は護衛がついている。'}…頼んだぞ。`); }, 400); }
+  if (!C.voiced) { C.voiced = 1; save(); const line = `標的は、${T.name.replace(' ', '')}。${T.job}だ。${T.crime}。報酬は${T.reward}円。${T.banned.length > 2 ? '自宅と、職場と、通勤路は護衛がついている。' : '自宅と、職場は護衛がついている。'}${T.boss ? '影武者を使う男だ。気をつけろ。' : ''}…頼んだぞ。`; setTimeout(() => { if (S.cur) VOICE.say('client', line); }, 400); }
   $('#jc').innerHTML = `
   <div class="panel card">${silSVG(T.sil, '#ffb000')}<div>
     <div class="small dim">標的</div><div style="font-size:18px" class="a">${T.name}</div>
@@ -419,7 +453,8 @@ function tabJob() {
     <div class="kv"><span>調査予算</span><b>${yen(T.budget)}</b></div>
     <div class="kv"><span>期限</span><b>来週の月〜日</b></div>
     <div class="kv"><span>依頼主のメモ</span><b class="small">${T.kichou ? '時計みたいに几帳面な奴だ' : '気まぐれで、予定が読めない奴だ'}</b></div>
-    <div class="kv"><span>依頼主の条件</span><b class="small r">${T.kichou ? '自宅・職場・通勤路は護衛付き。そこ以外で' : '自宅と職場は護衛付き。そこ以外で'}</b></div>
+    ${T.boss ? `<div class="kv"><span>情報屋の話</span><b class="small a">影武者を使うらしい。カードもSNSも本人とは限らない。最近、生活を変えたとも聞く</b></div>` : ''}
+    <div class="kv"><span>依頼主の条件</span><b class="small r">${T.banned.length > 2 ? '自宅・職場・通勤路は護衛付き。そこ以外で' : '自宅と職場は護衛付き。そこ以外で'}</b></div>
     <div class="kv"><span>データの汚れ</span><b class="small">${['少ない', 'ふつう', 'ひどい'][T.noise]}</b></div>
   </div>
   <div class="log">&gt; 依頼を受信。\n&gt; 直接は手を下さない。「事故」は予測どおりに起きる。\n&gt; まずはデータを買え。ただし追跡AIが見ている。</div>
@@ -432,19 +467,19 @@ function tabData() {
   for (const s in SRC) {
     const o = SRC[s]; const got = C.bought[s];
     h += `<div class="src"><div class="nm">${o.n}</div><div class="small dim">${o.d}</div><div class="bt">
-    ${['lo', 'hi'].map(g => { const q = o[g]; const isGot = got === g; const room = left + (got ? o[got].cost : 0); const dis = !isGot && q.cost > room; return `<button data-s="${s}" data-g="${g}" class="${isGot ? 'got' : ''}" ${dis ? 'disabled' : ''}>${isGot ? '✓ ' : ''}${g === 'lo' ? '安物' : '高級'} ${yen(q.cost)}<br><span class="small">${isGot ? 'タップで取り消す' : `精度${'★'.repeat(g === 'lo' ? 2 : 4)} 怪しさ+${q.sus}`}</span></button>`; }).join('')}
+    ${['lo', 'hi'].map(g => { const q = o[g]; const isGot = got === g; const room = left + (got ? dCost(s, got) : 0); const dis = !isGot && dCost(s, g) > room; return `<button data-s="${s}" data-g="${g}" class="${isGot ? 'got' : ''}" ${dis ? 'disabled' : ''}>${isGot ? '✓ ' : ''}${g === 'lo' ? '安物' : '高級'} ${yen(dCost(s, g))}<br><span class="small">${isGot ? 'タップで取り消す' : `精度${'★'.repeat(g === 'lo' ? 2 : 4)} 怪しさ+${dSus(s, g)}`}</span></button>`; }).join('')}
     </div></div>`;
   }
   h += `<button class="btn" id="toAna">分析する →</button>`;
   $('#jc').innerHTML = h;
   document.querySelectorAll('.src .bt button').forEach(b => b.onclick = () => {
     const s = b.dataset.s, g = b.dataset.g; const q = SRC[s][g]; const got = C.bought[s];
-    if (got === g) { delete C.bought[s]; C.spent -= q.cost; save(); SFX.cancel(); analyze(); renderJob(); return; } // 取り消し：代金は戻る（怪しさは戻らない）
-    const room = T.budget - C.spent + (got ? SRC[s][got].cost : 0);
-    if (q.cost > room) return;
-    if (got) C.spent -= SRC[s][got].cost;
-    C.bought[s] = g; C.spent += q.cost; save(); SFX.buy();
-    if (addSus(q.sus)) return;
+    if (got === g) { delete C.bought[s]; C.spent -= dCost(s, g); save(); SFX.cancel(); analyze(); renderJob(); return; } // 取り消し：代金は戻る（怪しさは戻らない）
+    const room = T.budget - C.spent + (got ? dCost(s, got) : 0);
+    if (dCost(s, g) > room) return;
+    if (got) C.spent -= dCost(s, got);
+    C.bought[s] = g; C.spent += dCost(s, g); save(); SFX.buy();
+    if (addSus(dSus(s, g))) return;
     analyze(); renderJob();
   });
   $('#toAna').onclick = () => { C.tab = 'ana'; renderJob(); };
@@ -474,7 +509,7 @@ function tabAna() {
     const t = TOOLS.find(x => x.id === b.dataset.tool);
     if (!unlocked(t.id)) { modal(`<h3>🔒 ${t.n}</h3><div class="small">${t.d}<br><br>成功${t.need}件で解放。</div>`); return; }
     C.set[t.id] = !C.set[t.id];
-    if (C.set[t.id] && !C.used[t.id]) { C.used[t.id] = 1; save(); if (addSus(t.sus)) return; if (!S.story['t_' + t.id]) { S.story['t_' + t.id] = 1; save(); modal(`<h3>${t.n}</h3><div class="small">${t.d}</div>`); } }
+    if (C.set[t.id] && !C.used[t.id]) { C.used[t.id] = 1; save(); if (addSus(t.sus * (S.hard ? 2 : 1))) return; if (!S.story['t_' + t.id]) { S.story['t_' + t.id] = 1; save(); modal(`<h3>${t.n}</h3><div class="small">${t.d}</div>`); } }
     save(); analyze(); renderJob();
   });
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { C.view = b.dataset.v; save(); renderJob(); });
@@ -532,7 +567,7 @@ function detail() {
   let h = `<div class="panel"><h3>${DOW[dw]}曜 ${i + 6}時</h3>`;
   if (!rows.length) h += `<div class="small">観測なし（${n}日分）。ここに賭けるのは当てずっぽう。</div>`;
   for (const { k, e } of rows) {
-    h += `<div class="kv"><span>${pemoji(k)} ${pname(k)} <span class="small dim">${e.k}/${e.n}日${e.dows.length > 1 ? `（${e.dows.map(x => DOW[x]).join('')}まとめ）` : ''}${e.parity ? '・隔週' : ''}</span></span><span><b class="a">${Math.round(e.p * 100)}%</b> ${T.banned.includes(k) ? '<span class="small r">護衛</span>' : `<button class="chip" data-aim="${k}">狙う</button>`}</span></div>`;
+    h += `<div class="kv"><span>${pemoji(k)} ${pname(k)} <span class="small dim">${e.k}/${e.n}日${e.dows.length > 1 ? `（${e.dows.map(x => DOW[x]).join('')}まとめ）` : ''}${e.parity ? '・隔週' : ''}${e.drift ? '・最近の2週' : ''}</span></span><span><b class="a">${Math.round(e.p * 100)}%</b> ${T.banned.includes(k) ? '<span class="small r">護衛</span>' : `<button class="chip" data-aim="${k}">狙う</button>`}</span></div>`;
     if (C.set.ts) h += `<div class="dots small dim">　週: ${weekDots(k, dw, i).map(x => `<span>${x}</span>`).join('')} → 来週</div>`;
   }
   if (rows.length && rows[0].e.n <= 2) h += `<div class="small a">※ 根拠が${rows[0].e.n}日分しかない。たまたまかもしれない。</div>`;
@@ -581,13 +616,15 @@ function execute() {
 }
 function result(plan) {
   const left = T.budget - C.spent;
-  let html = '';
+  let html = '', bossMsg = '';
   if (plan.success) {
-    const eff = left / T.budget; const pts = 1 + 2 * eff;
+    const eff = left / T.budget; const pts = (1 + 2 * eff) * (S.hard ? 1.5 : 1) * (T.boss ? 3 : 1);
     S.money += T.reward + left; S.succ++; S.pts += pts;
+    if (T.boss) { S.bossWins = (S.bossWins || 0) + 1; S.titles = S.titles || []; for (const [n, ttl] of TITLES) if (S.bossWins === n && !S.titles.includes(ttl)) { S.titles.push(ttl); bossMsg += `<div class="panel a">称号「${ttl}」を手に入れた。</div>`; } }
     const lines = [`翌朝のニュースは天気予報より短かった。`, `町内会の回覧板に「足元にご注意を」と一行だけ載った。`, `保険会社だけが少し困った顔をした。`, `誰も泣かなかった。依頼主だけが小さく笑った。`];
     html = `<div class="big g glow">成功</div><div class="panel">${T.name}（${T.job}）は、${DOW[plan.dow]}曜${plan.i + 6}時の${pname(plan.place)}で「${plan.acc.n}」という不幸な事故に遭った。<br>${pick(rng(C.seed), lines)}</div>
     <div class="panel"><div class="kv"><span>報酬</span><b>${yen(T.reward)}</b></div><div class="kv"><span>余った調査予算</span><b>${yen(left)}</b></div><div class="kv"><span>評価</span><b class="a">+${pts.toFixed(1)}</b></div></div>`;
+    html += bossMsg;
     if (plan.witness) html += `<div class="panel a">目撃者がいた。怪しさ +15</div>`;
   } else {
     S.fail++;
@@ -941,7 +978,9 @@ function aiSearch(F) {
   if (n === 0) return { spots: [0], strat: ['日常パターン'] };
   const order = Object.keys(sc).filter(k => k !== '日常パターン').sort((a, b) => sc[b] - sc[a]);
   const spots = [p[order[0]]], strat = [order[0]];
-  if (n >= 3) { for (const k of order.slice(1)) if (!spots.includes(p[k])) { spots.push(p[k]); strat.push(k); break; } }
+  const want = S.hard ? (n >= 4 ? 3 : 2) : (n >= 3 ? 2 : 1);
+  for (const k of order.slice(1)) { if (spots.length >= want) break; if (!spots.includes(p[k])) { spots.push(p[k]); strat.push(k); } }
+  for (let k = 0; spots.length < want && k < 6; k++) if (!spots.includes(k)) { spots.push(k); strat.push('しらみつぶし'); }
   return { spots, strat };
 }
 function finalScreen() {
@@ -950,7 +989,7 @@ function finalScreen() {
   let h = `<h2 class="r glow">&gt; 最終章　${F.night + 1} / 7 晩目</h2>
   <div class="panel"><div class="kv"><span>包囲された回数</span><b class="r">${'●'.repeat(F.caught)}${'○'.repeat(3 - F.caught)}</b></div>
   <div class="kv"><span>囮データ</span><b class="a">残り${F.decoy}</b></div>
-  <div class="small dim">AIが今夜張り込む場所：${F.night >= 3 ? '2か所' : '1か所'}</div></div>`;
+  <div class="small dim">AIが今夜張り込む場所：${S.hard ? (F.night >= 4 ? 3 : 2) : (F.night >= 3 ? 2 : 1)}か所</div></div>`;
   if (F.last) h += `<div class="panel small">${F.last}</div>`;
   h += `<div class="panel"><div class="small a">追跡AIが見ている、あなたの選び方</div>${HIDE.map((n, k) => `<div class="bar"><span>${HIDE_E[k]} ${n}</span><i style="width:${cnt[k] / mx * 60}%"></i><span>${cnt[k]}</span></div>`).join('')}
   <div class="small a" style="margin-top:6px">AIの読み方と、これまでの的中数</div><div class="small">${Object.keys(sc).filter(k => k !== '日常パターン').map(k => `${k} ${sc[k]}`).join('　')}</div></div>
@@ -975,7 +1014,7 @@ function night(choice) {
   finalScreen();
 }
 function ending() {
-  S.final = null; S.cleared = true; S.sus = 0; save(); susUpdate();
+  S.final = null; S.cleared = true; S.sus = 0; if (S.hard) { S.titles = S.titles || []; if (!S.titles.includes('二周目の死神')) S.titles.push('二周目の死神'); } save(); susUpdate();
   VOICE.say('ai', '対象の行動パターン、検出できません。…予測、不能。'); setTimeout(() => VOICE.gossy('bye'), 4200);
   $('#result').innerHTML = `<div class="big g glow">逃げ切った</div><div class="panel">7日目の朝、追跡AIの予測欄は空白になった。<br><br>データの上では、ゴッシーはどこにもいない。<br>平均にも、外れ値にも、もう入っていない。<br><br>明るい街では、今日も人と車が何も知らずに動いている。<br>その中のどれか一つが、ゴッシーかもしれない。</div>
   <div class="panel small dim">― END ―<br>依頼はこのまま続けられる。</div><button class="btn" id="eB">分析室へ</button>`;
