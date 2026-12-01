@@ -419,18 +419,21 @@ function tabJob() {
 }
 function tabData() {
   const left = T.budget - C.spent;
-  let h = `<div class="small dim">過去4週間分のデータを買う。正確なデータほど高く、追跡AIに見つかりやすい。</div>`;
+  let h = `<div class="small dim">過去4週間分のデータを買う。正確なデータほど高く、追跡AIに見つかりやすい。買ったデータは取り消すと代金が戻る（ただし一度上がった怪しさは戻らない）。</div>`;
   for (const s in SRC) {
     const o = SRC[s]; const got = C.bought[s];
     h += `<div class="src"><div class="nm">${o.n}</div><div class="small dim">${o.d}</div><div class="bt">
-    ${['lo', 'hi'].map(g => { const q = o[g]; const isGot = got === g; const dis = got ? true : q.cost > left; return `<button data-s="${s}" data-g="${g}" class="${isGot ? 'got' : ''}" ${dis ? 'disabled' : ''}>${g === 'lo' ? '安物' : '高級'} ${yen(q.cost)}<br><span class="small">精度${'★'.repeat(g === 'lo' ? 2 : 4)} 怪しさ+${q.sus}</span></button>`; }).join('')}
+    ${['lo', 'hi'].map(g => { const q = o[g]; const isGot = got === g; const room = left + (got ? o[got].cost : 0); const dis = !isGot && q.cost > room; return `<button data-s="${s}" data-g="${g}" class="${isGot ? 'got' : ''}" ${dis ? 'disabled' : ''}>${isGot ? '✓ ' : ''}${g === 'lo' ? '安物' : '高級'} ${yen(q.cost)}<br><span class="small">${isGot ? 'タップで取り消す' : `精度${'★'.repeat(g === 'lo' ? 2 : 4)} 怪しさ+${q.sus}`}</span></button>`; }).join('')}
     </div></div>`;
   }
   h += `<button class="btn" id="toAna">分析する →</button>`;
   $('#jc').innerHTML = h;
   document.querySelectorAll('.src .bt button').forEach(b => b.onclick = () => {
-    const s = b.dataset.s, g = b.dataset.g; const q = SRC[s][g];
-    if (C.bought[s] || q.cost > T.budget - C.spent) return;
+    const s = b.dataset.s, g = b.dataset.g; const q = SRC[s][g]; const got = C.bought[s];
+    if (got === g) { delete C.bought[s]; C.spent -= q.cost; save(); analyze(); renderJob(); return; } // 取り消し：代金は戻る（怪しさは戻らない）
+    const room = T.budget - C.spent + (got ? SRC[s][got].cost : 0);
+    if (q.cost > room) return;
+    if (got) C.spent -= SRC[s][got].cost;
     C.bought[s] = g; C.spent += q.cost; save();
     if (addSus(q.sus)) return;
     analyze(); renderJob();
