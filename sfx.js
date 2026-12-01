@@ -206,6 +206,13 @@ const SFX = (() => {
     }
     return t - T();
   }
+  // 録音済みのセリフを鳴らす（読み込みは一度だけ）
+  const bufs = {};
+  async function loadBuf(url) { if (!ac) return null; if (!bufs[url]) bufs[url] = fetch(url).then(r => r.arrayBuffer()).then(a => new Promise((ok, ng) => ac.decodeAudioData(a, ok, ng))).catch(() => null); return bufs[url]; }
+  async function playFile(url, vol = 1) {
+    if (!ac) return; const b = await loadBuf(url); if (!b) return;
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(ac.destination); s.start();
+  }
   const voiceOn = () => localStorage.getItem('gossy-voice') !== 'off';
-  return { babble, bgm, bgmCut, setBgm, get bgmOn() { return bon; }, click, buy, cancel, alert, type, success, fail, arrest, chime, ambient, tick, prelude, impact, bodyHit, crowd, siren, cricket, laugh, setOn, get on() { return on; } };
+  return { babble, playFile, loadBuf, bgm, bgmCut, setBgm, get bgmOn() { return bon; }, click, buy, cancel, alert, type, success, fail, arrest, chime, ambient, tick, prelude, impact, bodyHit, crowd, siren, cricket, laugh, setOn, get on() { return on; } };
 })();

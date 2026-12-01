@@ -28,7 +28,10 @@ const VOICE = (() => {
     ss.speak(u);
   }
   const stop = () => { if (ss) ss.cancel(); };
-  function gossy(text, opt) { return on() ? SFX.babble(text, opt) : 0; }
+  // ゴッシーは録音済みの「テレビの匿名インタビュー風」の声
+  const GOSSY = ['intro', 'yosoku', 's1', 's2', 's3', 'f1', 'f2', 'bye'];
+  window.addEventListener('pointerdown', () => setTimeout(() => GOSSY.forEach(k => SFX.loadBuf(`voice/${k}.mp3`)), 50), { once: true, passive: true });
+  function gossy(key) { if (on()) SFX.playFile(`voice/${key}.mp3`, 1.1); }
   function setOn(v) { localStorage.setItem('gossy-voice', v ? 'on' : 'off'); if (!v) stop(); }
   return { say, gossy, stop, setOn, get on() { return on(); } };
 })();

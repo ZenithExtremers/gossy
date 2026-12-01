@@ -597,7 +597,7 @@ function result(plan) {
   const newly = TOOLS.filter(t => S.succ === t.need && plan.success && t.need > 0);
   for (const t of newly) html += `<div class="panel g">新しい道具「${t.n}」を解放：${t.d}</div>`;
   if (plan.success && S.succ === FINAL_AT) html += `<div class="panel r">追跡AIの予測精度が、急に上がりはじめた。<br>分析室から「最終章」へ進める。</div>`;
-  const gl = plan.success ? pick(rng(Date.now()), [['…処理、完了。', 'しょり、かんりょう'], ['誤差、ゼロ。', 'ごさ、ぜろ'], ['データは、嘘をつかない。', 'でーたは、うそをつかない']]) : pick(rng(Date.now()), [['…外れ値だったか。', 'はずれちだったか'], ['モデルを、見直す。', 'もでるを、みなおす']]);
+  const gl = plan.success ? pick(rng(Date.now()), [['…処理、完了。', 's1'], ['誤差、ゼロ。', 's2'], ['データは、嘘をつかない。', 's3']]) : pick(rng(Date.now()), [['…外れ値だったか。', 'f1'], ['モデルを、見直す。', 'f2']]);
   html += `<div class="log">&gt; ゴッシー：${gl[0]}</div>`; setTimeout(() => VOICE.gossy(gl[1]), 700);
   S.cur = null; save();
   $('#result').innerHTML = html + `<button class="btn" id="rNext">分析室へ戻る</button>`;
@@ -901,7 +901,7 @@ function gossyLaugh(cb) {
       ${Math.random() < .12 ? `<rect y="${Math.random() * 512}" width="512" height="${2 + Math.random() * 8}" fill="#39ff7a" opacity=".18"/>` : ''}`;
     let txt = ''; for (const [at, l] of lines) if (t > at) { const n = Math.min(l.length, Math.floor((t - at) * 14)); txt += `<div>${l.slice(0, n)}</div>`; }
     const nTyped = txt.length; if (nTyped > typed) { typed = nTyped; SFX.type(); }
-    if (t > 3.3 && !said) { said = true; VOICE.gossy('よそくどおりだ', { pitch: 78, step: .1 }); }
+    if (t > 3.3 && !said) { said = true; VOICE.gossy('yosoku'); }
     lt.innerHTML = txt;
     lh.textContent = t > 4 ? 'タップで続ける' : '';
     if (t > 7.5) return close();
@@ -976,7 +976,7 @@ function night(choice) {
 }
 function ending() {
   S.final = null; S.cleared = true; S.sus = 0; save(); susUpdate();
-  VOICE.say('ai', '対象の行動パターン、検出できません。…予測、不能。'); setTimeout(() => VOICE.gossy('さようなら'), 4200);
+  VOICE.say('ai', '対象の行動パターン、検出できません。…予測、不能。'); setTimeout(() => VOICE.gossy('bye'), 4200);
   $('#result').innerHTML = `<div class="big g glow">逃げ切った</div><div class="panel">7日目の朝、追跡AIの予測欄は空白になった。<br><br>データの上では、ゴッシーはどこにもいない。<br>平均にも、外れ値にも、もう入っていない。<br><br>明るい街では、今日も人と車が何も知らずに動いている。<br>その中のどれか一つが、ゴッシーかもしれない。</div>
   <div class="panel small dim">― END ―<br>依頼はこのまま続けられる。</div><button class="btn" id="eB">分析室へ</button>`;
   $('#eB').onclick = hub; show('result');
@@ -991,6 +991,6 @@ window.addEventListener('DOMContentLoaded', () => {
   title();
 });
 function intro() {
-  setTimeout(() => VOICE.gossy('ゴッシー、きどう。てはよごさない。じこを、おいておくだけだ'), 300);
+  setTimeout(() => VOICE.gossy('intro'), 300);
   modal(`<div class="log">&gt; ゴッシー、起動。\n&gt; 職業：暗殺エンジニア。\n&gt; 武器：データ。\n&gt; 手は汚さない。標的が「いつ・どこに」いるかを当て、\n&gt; そこに事故を置いておくだけだ。\n&gt; \n&gt; ただし、データに触れるたびに追跡AIが首をかしげる。</div>`, [['依頼を待つ', () => { hub(); help(); }]]);
 }
