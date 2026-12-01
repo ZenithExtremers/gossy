@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#030705">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ゴッシー">
+<title>ゴッシー</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="sus"><div id="susf"></div></div>
+<div id="app">
+  <section id="title" class="scr">
+    <svg viewBox="0 0 340 250">
+      <defs><radialGradient id="gl" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#39ff7a" stop-opacity=".55"/><stop offset="1" stop-color="#39ff7a" stop-opacity="0"/></radialGradient></defs>
+      <ellipse cx="170" cy="95" rx="170" ry="110" fill="url(#gl)"/>
+      <rect x="70" y="22" width="200" height="128" rx="6" fill="#041a0b" stroke="#39ff7a" stroke-width="2"/>
+      <polyline points="84,120 110,96 132,108 156,70 180,84 204,52 228,74 256,40" fill="none" stroke="#39ff7a" stroke-width="2.5"/>
+      <circle cx="204" cy="52" r="7" fill="none" stroke="#ffb000" stroke-width="2"/><path d="M204 40v6M204 58v6M192 52h6M210 52h6" stroke="#ffb000" stroke-width="2"/>
+      <g fill="#39ff7a" opacity=".7" font-family="monospace" font-size="9"><text x="84" y="40">&gt; target.predict()</text><text x="84" y="138">p = 0.83</text></g>
+      <rect x="160" y="150" width="20" height="14" fill="#0b2a14"/>
+      <path d="M118 250 Q120 176 170 168 Q220 176 222 250Z" fill="#000"/>
+      <path d="M136 186 Q132 128 170 122 Q208 128 204 186 Q190 170 170 170 Q150 170 136 186Z" fill="#000"/>
+      <path d="M136 186 Q132 128 170 122 Q208 128 204 186" fill="none" stroke="#39ff7a" stroke-opacity=".5" stroke-width="1.5"/>
+    </svg>
+    <div class="logo glow">ゴッシー</div>
+    <div class="sub">― データで仕留める暗殺エンジニア ―</div>
+    <div style="margin-top:28px">
+      <button class="btn" id="btnCont">つづきから</button>
+      <button class="btn a" id="btnStart">はじめから</button>
+    </div>
+  </section>
+  <section id="hub" class="scr"></section>
+  <section id="job" class="scr"></section>
+  <section id="city" class="scr">
+    <div class="clock glow" id="clk"></div>
+    <canvas id="cv"></canvas>
+    <div class="panel small" id="cInfo"></div>
+    <button class="btn" id="cSkip">早送り</button>
+    <button class="btn a" id="cEnd" style="display:none">結果を見る</button>
+  </section>
+  <section id="result" class="scr"></section>
+  <section id="final" class="scr"></section>
+  <section id="over" class="scr"></section>
+</div>
+<script src="game.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    reg.update();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update(); });
+  });
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || reloading) return; reloading = true; location.reload(); });
+}
+</script>
+</body>
+</html>
