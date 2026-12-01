@@ -314,8 +314,17 @@ function silSVG(sil, color = '#39ff7a') {
 }
 
 /* ================= タイトル・拠点 ================= */
+function gossyArt() {
+  return `<svg viewBox="0 0 512 512" style="width:100%;max-width:340px">${defs}<rect width="512" height="512" fill="url(#bg)"/>
+  <rect x="250" y="20" width="240" height="150" rx="8" fill="#041a0b" stroke="#39ff7a" stroke-width="3" opacity=".8"/>
+  <polyline points="266,140 300,110 330,124 360,80 392,96 420,60 470,40" fill="none" stroke="#39ff7a" stroke-width="4"/>
+  <circle cx="420" cy="60" r="10" fill="none" stroke="#ffb000" stroke-width="3"/>
+  <g fill="#39ff7a" opacity=".7" font-family="monospace" font-size="18"><text x="266" y="48">target.predict()</text></g>
+  <g transform="translate(26 6) scale(.9)">${face()}${hands()}</g></svg>`;
+}
 function title() {
   load(); susUpdate();
+  $('#titleArt').innerHTML = gossyArt();
   $('#btnCont').style.display = (S.no > 0 || S.cur) ? 'block' : 'none';
   show('title');
 }
@@ -326,7 +335,7 @@ function hub() {
   let story = '';
   if (S.succ >= 7 && !S.cleared) story = `<div class="panel small a">> 警告：追跡AIのログに「G」で始まる行が増えている。<br>> 誰かが、こちらの曜日と時間を数えている。</div>`;
   $('#hub').innerHTML = `
-  <h2 class="glow">&gt; 分析室</h2>
+  <div class="row" style="align-items:center"><h2 class="glow" style="flex:1">&gt; 分析室</h2><div style="flex:none;width:64px;border-radius:10px;overflow:hidden;border:1px solid #1d7a42">${gossyArt().replace('max-width:340px','display:block')}</div></div>
   <div class="panel">
     <div class="kv"><span>ランク</span><b class="a">${rankOf(S.pts)}</b></div>
     <div class="kv"><span>所持金</span><b>${yen(S.money)}</b></div>
