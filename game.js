@@ -292,7 +292,7 @@ function susUpdate(pulse) {
   if (pulse) { const b = $('#sus'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); if (navigator.vibrate) navigator.vibrate(30); }
 }
 function addSus(v) {
-  S.sus = clamp(S.sus + v, 0, 100); susUpdate(v > 0); save();
+  S.sus = clamp(S.sus + v, 0, 100); susUpdate(v > 0); save(); if (v > 0) SFX.alert();
   if (S.sus >= 100) { setTimeout(() => gameOver('怪しさが限界に達した。'), 500); return true; }
   return false;
 }
@@ -350,6 +350,7 @@ function hub() {
   ${S.final ? `<button class="btn r" id="hFinal2">最終章のつづき</button>` : ''}
   ${S.cleared ? `<div class="small dim">※ エンディング後。依頼はいくらでも続けられる。</div>` : ''}
   <button class="btn a" id="hQuiet" ${S.cur ? 'disabled' : ''}>おとなしくする（怪しさ −25 ／ 生活費 −¥200）</button>
+  <button class="btn" id="hSnd" style="border-color:#335">効果音：${SFX.on ? 'オン 🔊' : 'オフ 🔇'}</button>
   <button class="btn" id="hHelp" style="border-color:#335">遊び方</button>
   <button class="btn" id="hTitle" style="border-color:#335">タイトルへ</button>`;
   if ($('#hNext')) $('#hNext').onclick = newContract;
@@ -357,6 +358,7 @@ function hub() {
   if ($('#hFinal')) $('#hFinal').onclick = startFinal;
   if ($('#hFinal2')) $('#hFinal2').onclick = finalScreen;
   $('#hQuiet').onclick = () => { S.money = Math.max(0, S.money - 200); S.sus = Math.max(0, S.sus - 25); save(); susUpdate(); hub(); };
+  $('#hSnd').onclick = () => { SFX.setOn(!SFX.on); hub(); };
   $('#hHelp').onclick = help;
   $('#hTitle').onclick = title;
   show('hub');
@@ -373,7 +375,7 @@ function help() {
 }
 function gameOver(why) {
   const best = Math.max(S.best || 0, S.pts); const succ = S.succ;
-  S = newSave(); S.best = best; save(); susUpdate();
+  S = newSave(); S.best = best; save(); susUpdate(); SFX.ambient(false); SFX.arrest();
   $('#over').innerHTML = `<div class="big r glow">逮捕</div><div class="panel">${why}<br><br>ゴッシーの行動パターンは、すでに読まれていた。<br>取調室のモニターに、見覚えのあるグラフが映っている。</div>
   <div class="panel small">成功 ${succ}件 ／ 最高評価 ${best.toFixed(1)}</div><button class="btn" id="oRe">最初からやり直す</button>`;
   $('#oRe').onclick = hub; show('over');
@@ -430,11 +432,11 @@ function tabData() {
   $('#jc').innerHTML = h;
   document.querySelectorAll('.src .bt button').forEach(b => b.onclick = () => {
     const s = b.dataset.s, g = b.dataset.g; const q = SRC[s][g]; const got = C.bought[s];
-    if (got === g) { delete C.bought[s]; C.spent -= q.cost; save(); analyze(); renderJob(); return; } // 取り消し：代金は戻る（怪しさは戻らない）
+    if (got === g) { delete C.bought[s]; C.spent -= q.cost; save(); SFX.cancel(); analyze(); renderJob(); return; } // 取り消し：代金は戻る（怪しさは戻らない）
     const room = T.budget - C.spent + (got ? SRC[s][got].cost : 0);
     if (q.cost > room) return;
     if (got) C.spent -= SRC[s][got].cost;
-    C.bought[s] = g; C.spent += q.cost; save();
+    C.bought[s] = g; C.spent += q.cost; save(); SFX.buy();
     if (addSus(q.sus)) return;
     analyze(); renderJob();
   });
@@ -591,7 +593,7 @@ function result(plan) {
   S.cur = null; save();
   $('#result').innerHTML = html + `<button class="btn" id="rNext">分析室へ戻る</button>`;
   $('#rNext').onclick = hub;
-  show('result');
+  show('result'); plan.success ? SFX.success() : SFX.fail();
   const over = addSus(plan.success ? (plan.witness ? 15 : 0) : 12);
   if (over) return;
 }
@@ -687,7 +689,7 @@ const City = (() => {
   const IMPACT = .9;
   // 決着の動き：fly（はね飛ばされる）/ up（打ち上げ）/ squash（下敷き）/ thin（挟まれる）/ sink（沈む）/ char（感電）
   const REACT = { signal: 'fly', gate: 'up', fall: 'squash', tread: 'fly', drone: 'squash', door: 'thin', cart: 'fly', splash: 'sink', ball: 'fly', kaden: 'char' };
-  let BODY = null, PARTS = [], DROPS = [], crowded = false, AMB = null;
+  let lastTick = 0, BODY = null, PARTS = [], DROPS = [], crowded = false, AMB = null;
   function impact(q) {
     const an = plan.acc.an || 'fall', r = REACT[an], dir = an === 'tread' || an === 'cart' ? 1 : (Math.random() < .5 ? -1 : 1);
     const pr = () => (Math.random() - .5) * 3;
@@ -698,13 +700,14 @@ const City = (() => {
     const col = { signal: '#ddd', gate: '#f2f2f2', fall: '#c9b48a', tread: '#999', drone: '#555', door: '#bfe0f5', cart: '#bbb', splash: '#7bc8ff', ball: '#fff', kaden: '#ff0' }[an] || '#ccc';
     for (let k = 0; k < 26; k++) { const a = Math.random() * 6.3, v = 6 + Math.random() * 22; PARTS.push({ x: q[0], y: q[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1 + Math.random(), c: Math.random() < .3 ? '#777' : col, s: .3 + Math.random() * .5 }); }
     if (navigator.vibrate) navigator.vibrate([80, 30, 160]);
+    SFX.impact(an);
   }
   function stepScene(dt) {
     const B = BODY; if (!B) return;
     if (B.r === 'thin' && fxT < IMPACT + .9) { B.vx = B.vy = 0; }
     else if (B.r === 'thin' && !B.fell) { B.fell = 1; B.vx = 4; B.vrot = 3; }
     B.z += B.vz * dt; B.vz -= 90 * dt;
-    if (B.z <= 0) { B.z = 0; if (B.vz < -10) { B.vz = -B.vz * .28; B.vx *= .55; B.vy *= .55; B.vrot *= .5; B.pose = B.pose.map(p => p + (Math.random() - .5)); for (let k = 0; k < 3; k++) DROPS.push({ x: B.x, y: B.y, r: .25 + Math.random() * .35 }); } else B.vz = 0; }
+    if (B.z <= 0) { B.z = 0; if (B.vz < -10) { SFX.bodyHit(); B.vz = -B.vz * .28; B.vx *= .55; B.vy *= .55; B.vrot *= .5; B.pose = B.pose.map(p => p + (Math.random() - .5)); for (let k = 0; k < 3; k++) DROPS.push({ x: B.x, y: B.y, r: .25 + Math.random() * .35 }); } else B.vz = 0; }
     const fr = B.z > 0 ? 1 : Math.max(0, 1 - 5 * dt);
     B.vx *= fr; B.vy *= fr; B.vrot *= fr;
     B.x = clamp(B.x + B.vx * dt, 2, 98); B.y = clamp(B.y + B.vy * dt, 2, 98); B.rot += B.vrot * dt;
@@ -714,11 +717,11 @@ const City = (() => {
     for (const p of PARTS) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 3 * dt; p.vy *= 1 - 3 * dt; p.life -= dt * .5; }
     // 野次馬が集まる
     if (!crowded && fxT > IMPACT + 1.3) {
-      crowded = true; const near = peds.slice().sort((a, b) => Math.hypot(a.x - B.x, a.y - B.y) - Math.hypot(b.x - B.x, b.y - B.y)).slice(0, 9);
+      crowded = true; SFX.crowd(); const near = peds.slice().sort((a, b) => Math.hypot(a.x - B.x, a.y - B.y) - Math.hypot(b.x - B.x, b.y - B.y)).slice(0, 9);
       near.forEach((p, k) => { const a = k / near.length * 6.28; p.goal = [B.x + Math.cos(a) * 7, B.y + Math.sin(a) * 6]; p.sp *= 1.6; });
     }
     // 救急車
-    if (!AMB && fxT > IMPACT + 2.6) { const ry = Math.round(B.y / 25) * 25; AMB = { x: B.x > 50 ? 108 : -8, y: ry, tx: B.x + (B.x > 50 ? 7 : -7) }; }
+    if (!AMB && fxT > IMPACT + 2.6) { SFX.siren('amb', 4.5); const ry = Math.round(B.y / 25) * 25; AMB = { x: B.x > 50 ? 108 : -8, y: ry, tx: B.x + (B.x > 50 ? 7 : -7) }; }
     if (AMB) AMB.x += clamp(AMB.tx - AMB.x, -40 * dt, 40 * dt);
   }
   function drawScene(f) {
@@ -804,7 +807,8 @@ const City = (() => {
     if (fxT == null) {
       const speed = fast ? 12 : (t < trapT - 1.2 ? 2.6 : .7);
       t = Math.min(trapT, t + dt * speed);
-      if (t >= trapT) { fxT = 0; fxQ = targetPos(t) || [pos(plan.place).x, pos(plan.place).y]; if (plan.witness) { let best = null, bd = 1e9; const tp = pos(plan.place); for (const p of peds) { const d = Math.hypot(p.x - tp.x, p.y - tp.y); if (d < bd) { bd = d; best = p; } } if (best) best.wit = true; } }
+      if (t > trapT - 1.2 && now - lastTick > 330) { lastTick = now; SFX.tick(); }
+      if (t >= trapT) { fxT = 0; if (plan.success) SFX.prelude(plan.acc.an || 'fall'); else { SFX.prelude(plan.acc.an || 'fall'); setTimeout(SFX.cricket, 300); } fxQ = targetPos(t) || [pos(plan.place).x, pos(plan.place).y]; if (plan.witness) { let best = null, bd = 1e9; const tp = pos(plan.place); for (const p of peds) { const d = Math.hypot(p.x - tp.x, p.y - tp.y); if (d < bd) { bd = d; best = p; } } if (best) best.wit = true; } }
     } else {
       const slow = plan.success && fxT > .75 && fxT < 1.5 ? .3 : 1; const sdt = dt * slow;
       fxT += sdt;
@@ -833,11 +837,12 @@ const City = (() => {
     raf = requestAnimationFrame(loop);
   }
   function start(p, cb) {
+    SFX.ambient(true); lastTick = 0;
     plan = p; onEnd = cb; done = false; fxT = null; fxQ = null; BODY = null; PARTS = []; DROPS = []; crowded = false; AMB = null; fast = false; t = 6;
     show('city');
     $('#cInfo').innerHTML = `仕掛け：${plan.acc.fx} ${plan.acc.n} ＠ ${pname(plan.place)} ／ ${plan.i + 6}時台<br><span class="small dim">自信度 ${Math.round(plan.conf * 100)}%。何も知らない街を見守る。</span>`;
     $('#cEnd').style.display = 'none'; $('#cSkip').style.display = 'block';
-    $('#cEnd').onclick = () => { cancelAnimationFrame(raf); if (plan.success) gossyLaugh(onEnd); else onEnd(); };
+    $('#cEnd').onclick = () => { cancelAnimationFrame(raf); SFX.ambient(false); if (plan.success) gossyLaugh(onEnd); else onEnd(); };
     $('#cSkip').onclick = () => { fast = true; };
     cv = $('#cv'); W = Math.min(cv.parentElement.clientWidth || 360, 460); const dpr = window.devicePixelRatio || 1;
     cv.width = W * dpr; cv.height = W * dpr; cv.style.height = W + 'px'; ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -868,6 +873,7 @@ function gossyLaugh(cb) {
   const close = () => { if (closed) return; closed = true; cancelAnimationFrame(raf); ov.classList.add('out'); setTimeout(() => { ov.remove(); cb(); }, 450); };
   ov.onclick = () => { if ((performance.now() - t0) / 1000 > 1.5) close(); };
   if (navigator.vibrate) setTimeout(() => navigator.vibrate([40, 60, 40, 60, 40, 60, 90]), 2000);
+  SFX.laugh(); let typed = 0;
   function fr(now) {
     const t = (now - t0) / 1000;
     const e = v => v * v * (3 - 2 * v);
@@ -884,6 +890,7 @@ function gossyLaugh(cb) {
       <rect width="512" height="512" fill="url(#ul)"/><rect width="512" height="512" fill="url(#vg)"/>
       ${Math.random() < .12 ? `<rect y="${Math.random() * 512}" width="512" height="${2 + Math.random() * 8}" fill="#39ff7a" opacity=".18"/>` : ''}`;
     let txt = ''; for (const [at, l] of lines) if (t > at) { const n = Math.min(l.length, Math.floor((t - at) * 14)); txt += `<div>${l.slice(0, n)}</div>`; }
+    const nTyped = txt.length; if (nTyped > typed) { typed = nTyped; SFX.type(); }
     lt.innerHTML = txt;
     lh.textContent = t > 4 ? 'タップで続ける' : '';
     if (t > 7.5) return close();
@@ -950,7 +957,7 @@ function night(choice) {
   F.hist.push(choice); F.night++;
   if (caught) F.caught++;
   F.last = `${F.night}晩目：あなたは${HIDE[choice]}へ。AIは ${ai.spots.map((s, k) => `${HIDE[s]}（${ai.strat[k]}）`).join('、')} を張った。${note}<br>${caught ? '<b class="r">包囲された。かろうじて裏口から逃げた。</b>' : '<b class="g">捜査員は空振りした。</b>'}`;
-  save();
+  save(); caught ? (SFX.alert(), SFX.siren('police', 2.5)) : SFX.chime();
   if (F.caught >= 3) { S.final = null; save(); return gameOver('追跡AIに3回包囲された。'); }
   if (F.night >= 7) return ending();
   finalScreen();
@@ -963,6 +970,7 @@ function ending() {
 }
 
 /* ================= 起動 ================= */
+document.addEventListener('click', e => { if (e.target.closest('button,.c[data-dw],input,select')) SFX.click(); }, true);
 window.addEventListener('DOMContentLoaded', () => {
   load(); susUpdate();
   $('#btnStart').onclick = () => { if (S.no > 0 || S.cur) { modal('セーブを消して最初から始めますか？', [['やめる', null], ['最初から', () => { const b = S.best; S = newSave(); S.best = b; save(); susUpdate(); intro(); }, 'r']]); } else intro(); };
