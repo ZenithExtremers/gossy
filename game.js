@@ -28,22 +28,22 @@ const PL = {
 };
 const REAL = ['home', 'cross', 'station', 'office', 'cafe', 'gym', 'izakaya', 'hospital', 'park', 'super', 'hobby'];
 const HOBBIES = [
-  { n: 'カラオケ', e: '🎤', acc: 'ミラーボールの落下', fx: '🪩' },
-  { n: '釣り堀', e: '🎣', acc: '桟橋の崩落', fx: '🌊' },
-  { n: 'ゴルフ練習場', e: '⛳', acc: '打球の跳ね返り', fx: '⛳' },
+  { n: 'カラオケ', e: '🎤', acc: 'ミラーボールの落下', fx: '🪩', an: 'fall' },
+  { n: '釣り堀', e: '🎣', acc: '桟橋の崩落', fx: '🌊', an: 'splash' },
+  { n: 'ゴルフ練習場', e: '⛳', acc: '打球の跳ね返り', fx: '⚪', an: 'ball' },
 ];
 const ACCS = [
-  { p: 'cross', n: '信号の誤作動', cost: 300, wit: .25, fx: '🚦' },
-  { p: 'station', n: '自動改札の暴走', cost: 350, wit: .3, fx: '🎫' },
-  { p: 'office', n: 'エレベーターの急降下', cost: 500, wit: .1, fx: '🛗' },
-  { p: 'cafe', n: '看板の落下', cost: 250, wit: .15, fx: '🪧' },
-  { p: 'gym', n: 'ランニングマシンの暴走', cost: 300, wit: .15, fx: '🏃' },
-  { p: 'izakaya', n: '配達ドローンの墜落', cost: 350, wit: .2, fx: '📦' },
-  { p: 'izakaya', n: '提灯の落下', cost: 200, wit: .25, fx: '🏮' },
-  { p: 'hospital', n: '自動ドアの誤作動', cost: 300, wit: .12, fx: '🚪' },
-  { p: 'park', n: '配達ドローンの墜落', cost: 300, wit: .08, fx: '📦' },
-  { p: 'super', n: '暴走ショッピングカート', cost: 200, wit: .18, fx: '🛒' },
-  { p: 'home', n: 'スマート家電の反乱', cost: 450, wit: .03, fx: '🤖' },
+  { p: 'cross', n: '信号の誤作動', cost: 300, wit: .25, fx: '🚦', an: 'signal' },
+  { p: 'station', n: '自動改札の暴走', cost: 350, wit: .3, fx: '🎫', an: 'gate' },
+  { p: 'office', n: 'エレベーターの急降下', cost: 500, wit: .1, fx: '🛗', an: 'fall' },
+  { p: 'cafe', n: '看板の落下', cost: 250, wit: .15, fx: '🪧', an: 'fall' },
+  { p: 'gym', n: 'ランニングマシンの暴走', cost: 300, wit: .15, fx: '🏃', an: 'tread' },
+  { p: 'izakaya', n: '配達ドローンの墜落', cost: 350, wit: .2, fx: '📦', an: 'drone' },
+  { p: 'izakaya', n: '提灯の落下', cost: 200, wit: .25, fx: '🏮', an: 'fall' },
+  { p: 'hospital', n: '自動ドアの誤作動', cost: 300, wit: .12, fx: '🚪', an: 'door' },
+  { p: 'park', n: '配達ドローンの墜落', cost: 300, wit: .08, fx: '📦', an: 'drone' },
+  { p: 'super', n: '暴走ショッピングカート', cost: 200, wit: .18, fx: '🛒', an: 'cart' },
+  { p: 'home', n: 'スマート家電の反乱', cost: 450, wit: .03, fx: '🤖', an: 'kaden' },
   { p: 'hobby', n: null, cost: 350, wit: .12, fx: null },
 ];
 const SEI = ['黒川', '金森', '毒島', '大黒', '鬼塚', '闇野', '欲田', '蛇沼', '牙山', '銭田', '腹黒', '強羅', '貪田', '悪原'];
@@ -169,7 +169,7 @@ function genTarget(seed, no) {
 }
 const pname = k => k === 'hobby' && T ? T.hobby.n : PL[k].n;
 const pemoji = k => k === 'hobby' && T ? T.hobby.e : PL[k].e;
-function accsAt(p) { return ACCS.filter(a => a.p === p).map(a => a.p === 'hobby' ? { ...a, n: T.hobby.acc, fx: T.hobby.fx } : a); }
+function accsAt(p) { return ACCS.filter(a => a.p === p).map(a => a.p === 'hobby' ? { ...a, n: T.hobby.acc, fx: T.hobby.fx, an: T.hobby.an } : a); }
 
 /* ================= データの生成 ================= */
 function genObs(T, src, grade) {
@@ -595,7 +595,7 @@ function result(plan) {
 
 /* ================= 街（ミニチュア） ================= */
 const City = (() => {
-  let cv, ctx, W, plan, done, t, raf, last, peds, cars, fxT, houses, onEnd, fast;
+  let cv, ctx, W, plan, done, t, raf, last, peds, cars, fxT, fxQ, houses, onEnd, fast;
   const pos = k => { if (k === 'cross') return { x: 50, y: 50, dx: 50, dy: 50 }; const [c, r] = PL[k].b; const x = c * 25 + 12.5, y = r * 25 + 12.5; return { x, y, dx: x, dy: r < 3 ? (r + 1) * 25 : r * 25 }; };
   const path = (a, b) => {
     const A = pos(a), B = pos(b); const pts = [[A.x, A.y], [A.dx, A.dy]];
@@ -648,24 +648,88 @@ const City = (() => {
     // 人
     for (const p of peds) { ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(S_(p.x + p.off), S_(p.y + p.off), S_(1), 0, 7); ctx.fill(); if (p.wit) { ctx.font = `${S_(4)}px sans-serif`; ctx.fillText('❗', S_(p.x + p.off), S_(p.y - 4)); } }
     // 標的
-    const q = targetPos(t);
-    if (q && !(fxT != null && plan.success && fxT > 1.6)) {
-      ctx.fillStyle = '#1b1b3a'; ctx.beginPath(); ctx.arc(S_(q[0]), S_(q[1]), S_(1.8), 0, 7); ctx.fill();
-      ctx.strokeStyle = '#e22'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(S_(q[0]), S_(q[1]), S_(3 + Math.sin(performance.now() / 150)), 0, 7); ctx.stroke();
-      ctx.fillStyle = '#c00'; ctx.font = `bold ${Math.max(9, S_(2.6))}px sans-serif`; ctx.fillText('標的', S_(q[0]), S_(q[1] - 5));
+    const q = fxT != null && fxQ ? fxQ : targetPos(t);
+    if (fxT != null && plan.success) drawDeath(q || [pos(plan.place).x, pos(plan.place).y], fxT);
+    else if (q) drawTarget(q[0], q[1], 0, 1, 1, 1);
+    if (fxT != null && !plan.success) drawMiss(fxT);
+  }
+  // ===== 標的の描き方 =====
+  function drawTarget(x, y, rot, sx, sy, al, big) {
+    ctx.save(); ctx.globalAlpha = al; ctx.translate(S_(x), S_(y)); ctx.rotate(rot); ctx.scale(sx, sy);
+    const k = big ? 1.8 : 1;
+    ctx.fillStyle = '#1b1b3a'; ctx.beginPath(); ctx.arc(0, -S_(1.6 * k), S_(1.1 * k), 0, 7); ctx.fill();
+    ctx.fillRect(-S_(1 * k), -S_(.6 * k), S_(2 * k), S_(2.4 * k));
+    ctx.restore();
+    if (!big && al > .5) {
+      ctx.strokeStyle = '#e22'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(S_(x), S_(y), S_(3.4 + Math.sin(performance.now() / 150)), 0, 7); ctx.stroke();
+      ctx.fillStyle = '#c00'; ctx.font = `bold ${Math.max(9, S_(2.6))}px sans-serif`; ctx.fillText('標的', S_(x), S_(y - 6));
     }
-    // 事故の演出
-    if (fxT != null) {
-      const f = fxT; ctx.font = `${S_(9)}px sans-serif`;
-      if (f < .8) { ctx.fillText(plan.acc.fx, S_(tp.x), S_(tp.y - 30 + 30 * (f / .8))); }
-      else {
-        const sh = f < 1.3 ? (Math.random() - .5) * S_(1.5) : 0;
-        ctx.fillText(plan.acc.fx, S_(tp.x) + sh, S_(tp.y) + sh);
-        ctx.fillStyle = plan.success ? '#d00' : '#555'; ctx.font = `bold ${S_(6)}px sans-serif`;
-        ctx.fillText(plan.success ? 'ドンッ!' : 'シーン…', S_(tp.x), S_(tp.y - 14));
-        if (plan.success) { ctx.font = `${S_(5)}px sans-serif`; for (let k = 0; k < 4; k++) { const an = f * 3 + k * 1.57; ctx.fillText('💫', S_(tp.x + Math.cos(an) * 8), S_(tp.y + Math.sin(an) * 5 - 4)); } }
-      }
+  }
+  const emo = (e, x, y, size, rot = 0, al = 1) => { ctx.save(); ctx.globalAlpha = al; ctx.translate(S_(x), S_(y)); ctx.rotate(rot); ctx.font = `${S_(size)}px sans-serif`; ctx.fillText(e, 0, 0); ctx.restore(); };
+  const word = (w, x, y, f) => { const sc = f < .15 ? f / .15 * 1.4 : 1.4 - Math.min(.4, (f - .15) * 2); ctx.save(); ctx.translate(S_(x), S_(y)); ctx.scale(sc, sc); ctx.rotate(-.12); ctx.font = `900 ${S_(w.length > 6 ? 4.6 : 6)}px sans-serif`; ctx.lineWidth = S_(1.2); ctx.strokeStyle = '#fff'; ctx.strokeText(w, 0, 0); ctx.fillStyle = '#e00'; ctx.fillText(w, 0, 0); ctx.restore(); };
+  const IMPACT = .9;
+  const WORDS = { signal: 'キキーッ! ドンッ!', gate: 'バチィン!', fall: 'ゴシャッ!', tread: 'ギュイーン!', drone: 'ガシャーン!', door: 'ガシッ!ガシッ!', cart: 'ドゴォ!', splash: 'ドボン…', ball: 'カコーン!', kaden: 'ビビビッ!' };
+  // 決着の動き：fly（吹っ飛ぶ）/ squash（ぺちゃんこ）/ thin（はさまれる）/ sink（沈む）/ char（黒こげ）
+  const REACT = { signal: 'fly', gate: 'up', fall: 'squash', tread: 'fly', drone: 'squash', door: 'thin', cart: 'fly', splash: 'sink', ball: 'fly', kaden: 'char' };
+  function drawDeath(q, f) {
+    const an = plan.acc.an || 'fall', tp = pos(plan.place), [x, y] = q;
+    // 前ぶれ
+    if (an === 'signal') {
+      const cols = ['#f33', '#fd3', '#3f6']; for (let k = 0; k < 3; k++) { ctx.fillStyle = cols[(k + Math.floor(f * 12)) % 3]; ctx.beginPath(); ctx.arc(S_(tp.x - 3 + k * 3), S_(tp.y - 7), S_(1.3), 0, 7); ctx.fill(); }
+      for (let k = 0; k < 3; k++) { const cx = -20 + (f - .5 + k * .12) * 160; if (cx > -10 && cx < 110) { ctx.fillStyle = ['#e33', '#36f', '#fc3'][k]; ctx.fillRect(S_(cx - 3), S_(y - 1.5 + k * 1.2), S_(6), S_(3)); ctx.fillStyle = '#ccc'; for (let j = 1; j < 4; j++) ctx.fillRect(S_(cx - 3 - j * 3), S_(y - .5 + k * 1.2), S_(2), S_(.4)); } }
+    } else if (an === 'gate') {
+      for (let k = 0; k < 8; k++) { const a = k * .8 + f * 6; emo('🎫', x + Math.cos(a) * (3 + f * 8), y + Math.sin(a) * (3 + f * 6), 3.5, a, Math.max(0, 1 - f / 2.5)); }
+    } else if (an === 'fall') {
+      if (f < IMPACT) { const s = f / IMPACT; emo(plan.acc.fx, x + 6 - 6 * s, y - 30 + 30 * s * s, 8, (1 - s) * 2.4); }
+      else emo(plan.acc.fx, x, y + 1, 8, 1.57);
+    } else if (an === 'tread') {
+      if (f < IMPACT) { emo('💦', x + 3, y - 4 - (f * 9 % 3), 3.5); emo('💦', x - 3, y - 3 - ((f * 9 + 1.5) % 3), 3); }
+      ctx.strokeStyle = '#555'; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { const lx = x - 8 + ((f * 60 + k * 4) % 16); ctx.beginPath(); ctx.moveTo(S_(lx), S_(y + 3)); ctx.lineTo(S_(lx + 2), S_(y + 3)); ctx.stroke(); }
+    } else if (an === 'drone') {
+      if (f < IMPACT) { const s = f / IMPACT; const dx = x + 30 * (1 - s) + Math.sin(f * 30) * 1.5, dy = y - 26 * (1 - s * s); emo('🚁', dx, dy, 7, Math.sin(f * 25) * .4 + s * .8); for (let k = 0; k < 5; k++) { ctx.fillStyle = `rgba(80,80,80,${.5 - k * .09})`; ctx.beginPath(); ctx.arc(S_(dx + 4 + k * 3), S_(dy - 2 - k * 1.5), S_(1.5 + k * .5), 0, 7); ctx.fill(); } }
+      else { emo('🚁', x - 2, y + 2, 7, 2.6); emo('📦', x + 4 + Math.min(1, f - IMPACT) * 6, y - Math.abs(Math.sin((f - IMPACT) * 6)) * 5 * Math.max(0, 1 - (f - IMPACT)), 5); }
+    } else if (an === 'door') {
+      const c = Math.abs(Math.sin(Math.min(f, IMPACT + .6) * 9)); const g = 2 + 6 * (f < IMPACT ? c : 0);
+      ctx.fillStyle = '#9cc8e8'; ctx.strokeStyle = '#557'; ctx.lineWidth = 1;
+      ctx.fillRect(S_(x - g - 7), S_(y - 6), S_(7), S_(10)); ctx.strokeRect(S_(x - g - 7), S_(y - 6), S_(7), S_(10));
+      ctx.fillRect(S_(x + g), S_(y - 6), S_(7), S_(10)); ctx.strokeRect(S_(x + g), S_(y - 6), S_(7), S_(10));
+    } else if (an === 'cart') {
+      const cx = f < IMPACT ? x - 40 + 40 * (f / IMPACT) : x + (f - IMPACT) * 60;
+      emo('🛒', cx - 3, y, 7, f < IMPACT ? 0 : -.3); ctx.strokeStyle = '#888'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(S_(cx - 9 - k * 2), S_(y - 2 + k * 2)); ctx.lineTo(S_(cx - 16 - k * 2), S_(y - 2 + k * 2)); ctx.stroke(); }
+    } else if (an === 'splash') {
+      if (f > IMPACT) { for (let k = 0; k < 3; k++) emo('🌊', x - 5 + k * 5, y + 2 - Math.min(1, (f - IMPACT) * 2) * 3, 5); }
+      else { ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = S_(1.2); ctx.beginPath(); ctx.moveTo(S_(x - 7), S_(y + 3 + (f > .5 ? (f - .5) * 6 : 0))); ctx.lineTo(S_(x + 7), S_(y + 3)); ctx.stroke(); }
+    } else if (an === 'ball') {
+      const pts = [[x - 30, y - 20], [x + 15, y - 25], [x - 15, y + 15], [x + 20, y + 5], [x, y - 1]];
+      const s = Math.min(1, f / IMPACT) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(s)), u = s - i;
+      const bx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, by = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u;
+      if (f < IMPACT + .8) emo('⚪', f < IMPACT ? bx : x + (f - IMPACT) * 20, f < IMPACT ? by : y - 3 - (f - IMPACT) * 10, 3.5);
+    } else if (an === 'kaden') {
+      const rx = f < IMPACT ? x - 18 + 15 * (f / IMPACT) : x - 4; emo('🤖', rx, y - 1 + Math.sin(f * 20) * .8, 6);
+      if (f > IMPACT - .3 && f < IMPACT + .9) { ctx.strokeStyle = '#ff0'; ctx.lineWidth = 2; ctx.beginPath(); let lx = rx + 2, ly = y - 1; ctx.moveTo(S_(lx), S_(ly)); for (let k = 0; k < 4; k++) { lx += 1.2; ly += (k % 2 ? 2 : -2); ctx.lineTo(S_(lx), S_(ly)); } ctx.stroke(); }
     }
+    // 標的の反応
+    const r = REACT[an], g = f - IMPACT;
+    if (g < 0) { const jit = an === 'tread' || an === 'kaden' && f > IMPACT - .3 ? (Math.random() - .5) * .8 : 0; drawTarget(x + jit, y, 0, 1, 1, 1, true); }
+    else if (r === 'fly' || r === 'up') {
+      const s = Math.min(1, g / 1.1), dir = an === 'tread' || an === 'cart' ? 1 : -1;
+      const fx_ = r === 'up' ? x : x + dir * 45 * s, fy = r === 'up' ? y - 70 * s : y - 30 * s + 30 * s * s * .2;
+      if (s < 1) drawTarget(fx_, fy, s * 14 * dir, 1 + s * .6, 1 + s * .6, 1, true);
+      else if (g < 1.6) emo('✨', clamp(fx_, 3, 97), clamp(fy, 4, 97), 6, 0, 1 - (g - 1.1) * 2);
+    } else if (r === 'squash') drawTarget(x, y + 1.6, 0, 2, .25, 1, true);
+    else if (r === 'thin') drawTarget(x, y, 0, .25, 1.3, 1, true);
+    else if (r === 'sink') { if (g < 1.4) drawTarget(x, y + g * 4, Math.sin(g * 8) * .3, 1, 1, 1 - g / 1.4, true); for (let k = 0; k < 3; k++) emo('🫧', x - 2 + k * 2, y - ((g * 6 + k * 2) % 8), 2.5, 0, .8); }
+    else if (r === 'char') { ctx.save(); ctx.filter = 'brightness(0)'; drawTarget(x, y, 0, 1, 1, 1, true); ctx.restore(); if (g < 1.5) emo('💨', x, y - 6 - g * 4, 4, 0, 1 - g / 1.5); }
+    if (g >= 0) {
+      if (g < 1.2) word(WORDS[an] || 'ドンッ!', clamp(tp.x, 34, 66), tp.y - 15, g);
+      if (r !== 'fly' && r !== 'up' && g < 1.4) for (let k = 0; k < 4; k++) { const a = g * 4 + k * 1.57; emo('💫', x + Math.cos(a) * 6, y - 4 + Math.sin(a) * 3, 3.5); }
+      if (g > 1.2) { const u = g - 1.2; emo('👻', x + Math.sin(u * 5) * 2, y - 6 - u * 9, 8, 0, Math.max(0, 1 - u / 2.2)); }
+    }
+  }
+  function drawMiss(f) {
+    const tp = pos(plan.place);
+    emo(plan.acc.fx, tp.x, f < .8 ? tp.y - 30 + 30 * (f / .8) : tp.y, 8);
+    if (f > .8) { ctx.fillStyle = '#555'; ctx.font = `bold ${S_(6)}px sans-serif`; ctx.fillText('シーン…', S_(tp.x), S_(tp.y - 14)); emo('🦗', tp.x + 9, tp.y + 6, 3.5); }
   }
   function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   function loop(now) {
@@ -674,17 +738,17 @@ const City = (() => {
     if (fxT == null) {
       const speed = fast ? 12 : (t < trapT - 1.2 ? 2.6 : .7);
       t = Math.min(trapT, t + dt * speed);
-      if (t >= trapT) { fxT = 0; if (plan.witness) { let best = null, bd = 1e9; const tp = pos(plan.place); for (const p of peds) { const d = Math.hypot(p.x - tp.x, p.y - tp.y); if (d < bd) { bd = d; best = p; } } if (best) best.wit = true; } if (navigator.vibrate) navigator.vibrate(plan.success ? [60, 40, 120] : 40); }
+      if (t >= trapT) { fxT = 0; fxQ = targetPos(t); if (plan.witness) { let best = null, bd = 1e9; const tp = pos(plan.place); for (const p of peds) { const d = Math.hypot(p.x - tp.x, p.y - tp.y); if (d < bd) { bd = d; best = p; } } if (best) best.wit = true; } if (navigator.vibrate) navigator.vibrate(plan.success ? [60, 40, 120] : 40); }
     } else fxT += dt;
     for (const p of peds) stepWalker(p, dt * 6); for (const c of cars) stepWalker(c, dt * 18);
-    draw();
+    ctx.save(); if (fxT != null && plan.success && fxT > .9 && fxT < 1.3) ctx.translate((Math.random() - .5) * S_(2), (Math.random() - .5) * S_(2)); draw(); ctx.restore();
     const h = Math.floor(t), m = Math.floor((t - h) * 60);
     $('#clk').textContent = `来週 ${DOW[plan.dow]}曜 ${h}:${String(m).padStart(2, '0')}`;
-    if (fxT != null && fxT > 2.4 && !done) { done = true; $('#cEnd').style.display = 'block'; $('#cSkip').style.display = 'none'; }
+    if (fxT != null && fxT > (plan.success ? 3.6 : 2.4) && !done) { done = true; $('#cEnd').style.display = 'block'; $('#cSkip').style.display = 'none'; }
     raf = requestAnimationFrame(loop);
   }
   function start(p, cb) {
-    plan = p; onEnd = cb; done = false; fxT = null; fast = false; t = 6;
+    plan = p; onEnd = cb; done = false; fxT = null; fxQ = null; fast = false; t = 6;
     show('city');
     $('#cInfo').innerHTML = `仕掛け：${plan.acc.fx} ${plan.acc.n} ＠ ${pname(plan.place)} ／ ${plan.i + 6}時台<br><span class="small dim">自信度 ${Math.round(plan.conf * 100)}%。何も知らない街を見守る。</span>`;
     $('#cEnd').style.display = 'none'; $('#cSkip').style.display = 'block';
