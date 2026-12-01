@@ -113,5 +113,80 @@ const SFX = (() => {
     noise(2.2, .12, 3.3, 'bandpass', 200, 2000, 1, .8);
   }
   function setOn(v) { on = v; localStorage.setItem('gossy-sound', v ? 'on' : 'off'); if (master) master.gain.value = v ? .8 : 0; if (!v) ambient(false); }
-  return { click, buy, cancel, alert, type, success, fail, arrest, chime, ambient, tick, prelude, impact, bodyHit, crowd, siren, cricket, laugh, setOn, get on() { return on; } };
+  // ===== 不穏なBGM（その場で作曲） =====
+  let bon = localStorage.getItem('gossy-bgm') !== 'off', want = 'lab', cur = null, bus = null, wet = null, mg = null, held = [], timer = null, gen = 0;
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  function bgmEnsure() {
+    if (!ac) return false;
+    if (!bus) {
+      bus = ac.createGain(); bus.gain.value = 1.3; bus.connect(ac.destination);
+      const d = ac.createDelay(1.5), fb = ac.createGain(), lp = ac.createBiquadFilter();
+      d.delayTime.value = .43; fb.gain.value = .42; lp.type = 'lowpass'; lp.frequency.value = 2000;
+      wet = ac.createGain(); wet.gain.value = .5; wet.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(bus);
+    }
+    return true;
+  }
+  function pluck(f, at, dur, vol, type = 'sine', echo = true, cents = 0) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; o.detune.value = cents;
+    g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + .01); g.gain.exponentialRampToValueAtTime(.0001, at + dur);
+    o.connect(g); g.connect(mg); if (echo) g.connect(wet); o.start(at); o.stop(at + dur + .05);
+  }
+  function pad(fs, at, dur, vol, type = 'triangle') {
+    for (const f of fs) for (const dt of [-6, 6]) {
+      const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter(); o.type = type; o.frequency.value = f; o.detune.value = dt; lp.type = 'lowpass'; lp.frequency.value = 900;
+      g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + dur * .4); g.gain.exponentialRampToValueAtTime(.0001, at + dur);
+      o.connect(lp); lp.connect(g); g.connect(mg); g.connect(wet); o.start(at); o.stop(at + dur + .1);
+    }
+  }
+  function drone(fs, vol, cutoff = 260, type = 'sawtooth') {
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cutoff; lp.Q.value = 4;
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .06; lg.gain.value = cutoff * .5; lfo.connect(lg); lg.connect(lp.frequency); lfo.start(); held.push(lfo);
+    const g = ac.createGain(); g.gain.value = vol; lp.connect(g); g.connect(mg);
+    for (const f of fs) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(lp); o.start(); held.push(o); }
+  }
+  const MOODS = {
+    // 分析室：低いうなり＋暗い和音＋まばらな音＋心臓の鼓動
+    lab: { setup() { drone([mtof(38), mtof(38) * 1.006, mtof(39) * .5], .05); },
+      tracks: [
+        { step: 8, fn(t, n) { const C = [[50, 53, 57], [49, 53, 56], [51, 55, 58], [50, 53, 56]]; pad(C[n % 4].map(mtof), t, 9, .02); } },
+        { step: .55, fn(t, n) { if (Math.random() < .42) { const sc = [74, 75, 77, 79, 81, 82, 86]; pluck(mtof(sc[Math.floor(Math.random() * sc.length)]), t, 1.4, .028); } } },
+        { step: 1.7, fn(t) { pluck(55, t, .3, .09, 'sine', false); pluck(52, t + .24, .3, .06, 'sine', false); } },
+        { step: 13, fn(t, n) { if (n) { pluck(mtof(87), t, 4, .015); pluck(mtof(93), t + .02, 4, .012); } } },
+      ] },
+    // 街：何も知らないオルゴール。ところどころ音程が狂い、ときどき半音下がる
+    city: { setup() { drone([mtof(36)], .02, 300, 'sine'); },
+      tracks: [
+        { step: .38, fn(t, n) {
+          const mel = [72, 76, 79, 76, 77, 74, 71, 67, 72, 76, 79, 84, 83, 79, 77, 74];
+          const bar = Math.floor(n / 16), shift = bar % 4 === 3 ? -1 : 0, cents = (Math.random() - .5) * (bar % 2 ? 70 : 30);
+          pluck(mtof(mel[n % 16] + shift + 12), t, 1.1, .05, 'triangle', true, cents); if (n % 2 === 0) pluck(mtof(mel[n % 16] + shift), t, .9, .035, 'sine', false, cents);
+        } },
+        { step: 3.04, fn(t, n) { pluck(mtof([48, 43, 45, 41][n % 4]), t, 2.8, .05, 'sine', false); } },
+      ] },
+    // 最終章：追われる鼓動と低音の反復
+    final: { setup() { drone([mtof(26), mtof(26) * 1.01], .045, 200); },
+      tracks: [
+        { step: .28, fn(t, n) { const pat = [38, 38, 39, 38, 38, 38, 41, 39]; pluck(mtof(pat[n % 8]), t, .25, .07, 'sawtooth', false); } },
+        { step: .56, fn(t) { pluck(52, t, .25, .12, 'sine', false); } },
+        { step: 4.48, fn(t, n) { pad([mtof(74 + (n % 3)), mtof(75 + (n % 3))], t, 4.4, .012, 'sawtooth'); } },
+      ] },
+  };
+  function bgmApply() {
+    if (!bgmEnsure()) return;
+    const m = bon ? want : 'none'; if (m === cur) return;
+    // 前の曲を止める
+    if (mg) { const old = mg, oh = held; old.gain.setTargetAtTime(0, T(), .25); setTimeout(() => { oh.forEach(o => { try { o.stop(); } catch (e) { } }); old.disconnect(); }, 1500); }
+    held = []; clearInterval(timer); gen++; cur = m; mg = null;
+    if (m === 'none' || !MOODS[m]) return;
+    mg = ac.createGain(); mg.gain.value = 0; mg.gain.setTargetAtTime(1, T(), .8); mg.connect(bus);
+    const M = MOODS[m]; M.setup();
+    const st = M.tracks.map(tr => ({ tr, next: T(.1), n: 0 })), my = gen;
+    timer = setInterval(() => { if (my !== gen || !ac) return; for (const x of st) while (x.next < T(.4)) { x.tr.fn(x.next, x.n++); x.next += x.tr.step; } }, 120);
+  }
+  function bgm(m) { want = m; bgmApply(); }
+  function bgmCut() { if (mg) { mg.gain.cancelScheduledValues(T()); mg.gain.setValueAtTime(0, T()); } want = 'none'; bgmApply(); }
+  function setBgm(v) { bon = v; localStorage.setItem('gossy-bgm', v ? 'on' : 'off'); bgmApply(); }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(e => window.addEventListener(e, () => setTimeout(bgmApply, 0), { passive: true }));
+  document.addEventListener('visibilitychange', () => { if (bus) bus.gain.value = document.hidden ? 0 : 1.3; });
+  return { bgm, bgmCut, setBgm, get bgmOn() { return bon; }, click, buy, cancel, alert, type, success, fail, arrest, chime, ambient, tick, prelude, impact, bodyHit, crowd, siren, cricket, laugh, setOn, get on() { return on; } };
 })();

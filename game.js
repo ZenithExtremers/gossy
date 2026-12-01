@@ -286,7 +286,7 @@ function weekDots(loc, dow, i) {
 }
 
 /* ================= 画面の切り替え・共通 ================= */
-function show(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); }
+function show(id) { document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); SFX.bgm({ city: 'city', final: 'final', over: 'none' }[id] || 'lab'); }
 function susUpdate(pulse) {
   $('#susf').style.height = clamp(S.sus, 0, 100) + '%';
   if (pulse) { const b = $('#sus'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); if (navigator.vibrate) navigator.vibrate(30); }
@@ -351,6 +351,7 @@ function hub() {
   ${S.cleared ? `<div class="small dim">※ エンディング後。依頼はいくらでも続けられる。</div>` : ''}
   <button class="btn a" id="hQuiet" ${S.cur ? 'disabled' : ''}>おとなしくする（怪しさ −25 ／ 生活費 −¥200）</button>
   <button class="btn" id="hSnd" style="border-color:#335">効果音：${SFX.on ? 'オン 🔊' : 'オフ 🔇'}</button>
+  <button class="btn" id="hBgm" style="border-color:#335">BGM：${SFX.bgmOn ? 'オン 🎵' : 'オフ 🔇'}</button>
   <button class="btn" id="hHelp" style="border-color:#335">遊び方</button>
   <button class="btn" id="hTitle" style="border-color:#335">タイトルへ</button>`;
   if ($('#hNext')) $('#hNext').onclick = newContract;
@@ -359,6 +360,7 @@ function hub() {
   if ($('#hFinal2')) $('#hFinal2').onclick = finalScreen;
   $('#hQuiet').onclick = () => { S.money = Math.max(0, S.money - 200); S.sus = Math.max(0, S.sus - 25); save(); susUpdate(); hub(); };
   $('#hSnd').onclick = () => { SFX.setOn(!SFX.on); hub(); };
+  $('#hBgm').onclick = () => { SFX.setBgm(!SFX.bgmOn); hub(); };
   $('#hHelp').onclick = help;
   $('#hTitle').onclick = title;
   show('hub');
@@ -700,7 +702,7 @@ const City = (() => {
     const col = { signal: '#ddd', gate: '#f2f2f2', fall: '#c9b48a', tread: '#999', drone: '#555', door: '#bfe0f5', cart: '#bbb', splash: '#7bc8ff', ball: '#fff', kaden: '#ff0' }[an] || '#ccc';
     for (let k = 0; k < 26; k++) { const a = Math.random() * 6.3, v = 6 + Math.random() * 22; PARTS.push({ x: q[0], y: q[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1 + Math.random(), c: Math.random() < .3 ? '#777' : col, s: .3 + Math.random() * .5 }); }
     if (navigator.vibrate) navigator.vibrate([80, 30, 160]);
-    SFX.impact(an);
+    SFX.impact(an); SFX.bgmCut();
   }
   function stepScene(dt) {
     const B = BODY; if (!B) return;
