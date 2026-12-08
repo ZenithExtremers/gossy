@@ -44,6 +44,7 @@
 <script src="voice.js"></script>
 <script src="gossy-face.js"></script>
 <script src="game.js"></script>
+<script src="republic.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
@@ -52,7 +53,7 @@ if ('serviceWorker' in navigator) {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update(); });
   });
   let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || reloading) return; reloading = true; location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || reloading || window.REPUBLIC) return; reloading = true; location.reload(); });
 }
 </script>
 </body>
