@@ -11,7 +11,9 @@ const SFX = (() => {
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  ['pointerdown', 'touchstart', 'keydown'].forEach(e => window.addEventListener(e, init, { passive: true }));
+  // さわらなくても鳴らす：開いたらすぐ試す（ホーム画面に追加したAndroidなど、許される端末ではそのまま鳴る）。スマホは「指を離したとき」しか音を許さないので pointerup・touchend・click も見る
+  ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'].forEach(e => window.addEventListener(e, init, { capture: true, passive: true }));
+  if (!document.hidden) init();
   const ok = () => ac && on;
   const T = (d = 0) => ac.currentTime + d;
   function env(g, t0, a, peak, dec, end = .0001) { g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(end, t0 + a + dec); }
@@ -190,7 +192,8 @@ const SFX = (() => {
   function bgm(m) { want = m; bgmApply(); }
   function bgmCut() { if (mg) { mg.gain.cancelScheduledValues(T()); mg.gain.setValueAtTime(0, T()); } want = 'none'; bgmApply(); }
   function setBgm(v) { bon = v; localStorage.setItem('gossy-bgm', v ? 'on' : 'off'); bgmApply(); }
-  ['pointerdown', 'touchstart', 'keydown'].forEach(e => window.addEventListener(e, () => setTimeout(bgmApply, 0), { passive: true }));
+  ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'].forEach(e => window.addEventListener(e, () => setTimeout(bgmApply, 0), { capture: true, passive: true }));
+  setTimeout(() => { if (!document.hidden) bgmApply(); }, 0);
   document.addEventListener('visibilitychange', () => { if (bus) bus.gain.value = document.hidden ? 0 : 1.3; });
   // ===== ゴッシーのモゴモゴ声（かなの母音に合わせて鳴らす） =====
   const VOW = { a: [800, 1250], i: [320, 2250], u: [360, 1350], e: [520, 1850], o: [520, 900], n: [300, 1000] };
